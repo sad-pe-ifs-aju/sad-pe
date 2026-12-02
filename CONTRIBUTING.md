@@ -2,6 +2,9 @@
 
 ## Fluxo de trabalho
 
+0. **Pegue uma tarefa no [board](https://github.com/orgs/sad-pe-ifs-aju/projects/2)**: escolha um card da coluna
+   **A fazer**, abra e clique em **Assignees → Assign yourself**. Depois mova o card para **Em andamento**.
+   Se a tarefa não existe ainda, crie uma issue no repositório: ela entra sozinha no board, em **Backlog**.
 1. Crie uma branch a partir da `main` atualizada:
 
    | Prefixo  | Uso                            | Exemplo                |
@@ -16,9 +19,27 @@
    - `feat(front): adiciona filtro por turma`
    - `fix(back): corrige cálculo de frequência`
    - `docs(api): descreve endpoint de alunos`
-3. Abra um **Pull Request** para a `main` e preencha o template.
+3. Abra um **Pull Request** para a `main` e preencha o template. Na descrição, escreva **`Closes #N`**
+   (N = número da issue): o card vai sozinho para **Em revisão**, e a issue fecha quando o PR entrar.
 4. Espere a **CI passar** e a **aprovação de outra pessoa da sua equipe** (veja abaixo).
 5. Clique em **Merge pull request** e depois em **Delete branch**.
+
+## Board de tarefas
+
+As tarefas ficam no **[GitHub Project SAD-PE: Desenvolvimento](https://github.com/orgs/sad-pe-ifs-aju/projects/2)**.
+
+| Coluna | Significa | Quem move |
+| --- | --- | --- |
+| **Backlog** | Depende de outra tarefa (veja "Depende de" na issue) | Automático: toda issue nova entra aqui |
+| **A fazer** | Pronta para começar | Você, quando as dependências forem concluídas |
+| **Em andamento** | Alguém está trabalhando (branch criada) | Você, ao pegar a tarefa |
+| **Em revisão** | PR aberto, aguardando aprovação | Automático, quando o PR tem `Closes #N` |
+| **Concluído** | PR aprovado e na `main` | Automático, no merge |
+
+**Labels:** `equipe-ux`, `equipe-algoritmo` e `equipe-dados` mostram de quem é a tarefa;
+`prioridade-alta` marca as que destravam outras: comece por elas.
+
+Quando uma tarefa for concluída, confira se ela destrava alguma do **Backlog** e mova essa para **A fazer**.
 
 ## Revisão e merge
 
