@@ -58,6 +58,8 @@ docker compose up -d
 
 Leia o [CONTRIBUTING.md](CONTRIBUTING.md) antes de abrir sua primeira branch.
 
+**Tarefas:** [board do projeto (GitHub Projects)](https://github.com/orgs/sad-pe-ifs-aju/projects/2). Pegue um card em **A fazer**.
+
 Primeira vez com GitHub em equipe? Veja os guias:
 - [O que é cada arquivo de configuração](docs/guia-arquivos-do-repositorio.md) (`.github`, `.gitignore`, `.editorconfig`…)
 - [Como escrever um workflow de CI](docs/guia-ci.md)
