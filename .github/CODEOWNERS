@@ -1,0 +1,16 @@
+# Quem revisa cada pasta. Formato: caminho   @organizacao/equipe
+# Quando um PR mexe num caminho, o GitHub pede revisão da equipe dona dele.
+# Em caso de mais de uma regra para o mesmo arquivo, vale a ÚLTIMA.
+
+# Padrão: qualquer arquivo sem dono específico (README, .gitignore, etc.) → as duas equipes
+*                    @sad-pe-ifs-aju/equipe-ux @sad-pe-ifs-aju/equipe-algoritmo
+
+/frontend/           @sad-pe-ifs-aju/equipe-ux
+/backend/            @sad-pe-ifs-aju/equipe-algoritmo
+/database/           @sad-pe-ifs-aju/equipe-algoritmo
+/docker-compose.yml  @sad-pe-ifs-aju/equipe-algoritmo
+
+# CI de cada parte fica com a equipe dona dela
+/.github/workflows/frontend-ci.yml   @sad-pe-ifs-aju/equipe-ux
+/.github/workflows/backend-ci.yml    @sad-pe-ifs-aju/equipe-algoritmo
+/.github/workflows/database-ci.yml   @sad-pe-ifs-aju/equipe-algoritmo

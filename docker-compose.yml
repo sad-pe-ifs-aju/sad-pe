@@ -1,0 +1,83 @@
+# =============================================================================
+# SAD-PE: serviços em container
+# Uso e explicação de cada item: docs/guia-banco-de-dados.md
+# =============================================================================
+
+services:
+  db:
+    # Versão fixa (LTS). Atualizar só de propósito, testando antes.
+    image: mysql:8.4.13
+    restart: unless-stopped
+
+    environment:
+      MYSQL_DATABASE: escola
+      # Senhas lidas de arquivos (secrets), nunca escritas aqui nem em variáveis
+      # de ambiente: assim não aparecem no `docker inspect` nem no git.
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
+      # root só entra de DENTRO do container (docker compose exec). A aplicação
+      # usa o usuário `sadpe_app`, criado por database/init/04-usuario-app.sh.
+      MYSQL_ROOT_HOST: localhost
+
+    secrets:
+      - db_root_password
+      - db_app_password
+
+    volumes:
+      - db_data:/var/lib/mysql
+      # Scripts de carga: rodam SÓ na primeira vez (volume vazio), em ordem alfabética.
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+      - ./database/conf/my.cnf:/etc/mysql/conf.d/sadpe.cnf:ro
+
+    # Porta publicada SOMENTE em 127.0.0.1: o banco não fica acessível pela
+    # internet, nem no servidor. Acesso remoto: túnel SSH (ver guia).
+    ports:
+      - "127.0.0.1:${DB_PORT:-3306}:3306"
+
+    networks:
+      - backend
+
+    # --- Endurecimento do container ---
+    read_only: true                     # sistema de arquivos só leitura...
+    tmpfs:                              # ...exceto o que o MySQL precisa escrever
+      - /tmp
+      - /var/run/mysqld:uid=999,gid=999,mode=0750   # 999 = usuário mysql da imagem
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:                            # mínimo para o entrypoint trocar para o usuário mysql
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+    mem_limit: 1g
+    pids_limit: 256
+
+    healthcheck:
+      # TCP (127.0.0.1) em vez de socket: só fica "healthy" depois que a carga
+      # inicial terminou e o servidor de verdade subiu.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+    stop_grace_period: 1m               # tempo para o InnoDB desligar sem corromper
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  backend: {}
+
+volumes:
+  db_data: {}
+
+secrets:
+  db_root_password:
+    file: ./secrets/db_root_password.txt
+  db_app_password:
+    file: ./secrets/db_app_password.txt

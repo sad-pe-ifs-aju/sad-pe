@@ -1,0 +1,23 @@
+# CI do backend: provisória até o código do backend (pom.xml) ser enviado.
+# Quando o código chegar, troque o passo "Placeholder" por build e testes
+# (exemplo de Maven em docs/guia-ci.md) e volte a usar working-directory: backend.
+name: Backend CI
+
+# Roda em TODO PR (sem filtro de pasta) para poder ser verificação obrigatória na main.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Placeholder
+        run: |
+          if [ -f backend/pom.xml ]; then
+            echo "backend/pom.xml encontrado: configure o build real neste workflow."
+          else
+            echo "Código do backend ainda não enviado (só a estrutura de pastas)."
+          fi

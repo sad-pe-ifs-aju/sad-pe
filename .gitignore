@@ -1,0 +1,46 @@
+# Dependências
+node_modules/
+.pnpm-store/
+
+# Build
+dist/
+build/
+.cache/
+.vite/
+*.tsbuildinfo
+vite.config.*.timestamp-*
+
+# Variáveis de ambiente (nunca commitar segredos)
+.env
+.env.*
+!.env.example
+
+# Logs
+logs/
+*.log
+*-debug.log*
+
+# Editores / SO
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Backend (stack a definir) — complementar quando a stack for escolhida
+__pycache__/
+.venv/
+target/
+bin/
+obj/
+
+# Segredos do docker-compose (senhas do banco)
+secrets/
+
+# Dumps de banco: podem conter DADOS PESSOAIS de alunos (LGPD). Nunca commitar.
+# Só o esquema e os dados de domínio (sem dados pessoais) entram no git.
+*.sql
+*.sql.gz
+*.dump
+!database/init/01-schema.sql
+!database/init/02-dominio.sql

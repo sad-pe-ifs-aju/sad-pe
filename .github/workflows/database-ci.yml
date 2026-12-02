@@ -1,0 +1,71 @@
+name: Database CI
+
+# Roda em todo PR, como as outras CIs.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # histórico completo: a barreira também olha commits antigos
+
+      # 1) Barreira de LGPD: nenhum dado de aluno pode entrar no repositório,
+      #    nem na versão atual nem em NENHUM commit do histórico (um merge de um
+      #    clone antigo traria o dump de volta, mesmo que ele não esteja nos arquivos atuais).
+      - name: Verificar que não há dados pessoais no repositório
+        run: |
+          set -e
+          permitidos='^(database/init/01-schema\.sql|database/init/02-dominio\.sql)$'
+          proibidos=$(git log --all --diff-filter=AM --name-only --format= \
+            | grep -E '\.(sql|sql\.gz|dump)$' | grep -v -E "$permitidos" | sort -u || true)
+          if [ -n "$proibidos" ]; then
+            echo "::error::Dump de banco no repositório ou no histórico (pode conter dados pessoais):"
+            echo "$proibidos"
+            echo "Não envie a partir de um clone antigo: copie os arquivos para um clone NOVO do repositório."
+            exit 1
+          fi
+          tabelas='alunos|matriculas_serie|notas|notas_bimestre|dependencias|priorizacao_aluno|priorizacao_criterio|atendimentos'
+          if git grep -n -I -E "INSERT INTO \`?($tabelas)\`?[ (]" -- ':!docs/**' ':!*.md'; then
+            echo "::error::Encontrado INSERT com dados de alunos (veja as linhas acima)."
+            exit 1
+          fi
+          echo "Nenhum dado pessoal encontrado."
+
+      # 2) O esquema e o domínio carregam do zero com o docker-compose real.
+      - name: Criar senhas temporárias
+        run: |
+          mkdir -p secrets
+          openssl rand -base64 33 | tr -d '/+=\n' > secrets/db_root_password.txt
+          openssl rand -base64 33 | tr -d '/+=\n' > secrets/db_app_password.txt
+          chmod 644 secrets/*.txt
+
+      - name: Subir o banco
+        run: docker compose up -d --wait --wait-timeout 180
+
+      - name: Conferir estrutura e permissões
+        run: |
+          set -e
+          APP_PW=$(cat secrets/db_app_password.txt)
+          app() { docker compose exec -T db mysql -usadpe_app -p"$APP_PW" -h127.0.0.1 -N escola -e "$1" 2>/dev/null; }
+          tabelas=$(app "select count(*) from information_schema.tables where table_schema='escola' and table_type='BASE TABLE'")
+          views=$(app "select count(*) from information_schema.tables where table_schema='escola' and table_type='VIEW'")
+          echo "tabelas=$tabelas views=$views"
+          [ "$tabelas" -ge 33 ] && [ "$views" -ge 11 ]
+          # Toda view precisa abrir sem erro
+          for v in $(app "select table_name from information_schema.views where table_schema='escola'"); do
+            app "select count(*) from \`$v\`" > /dev/null || { echo "::error::view $v com erro"; exit 1; }
+          done
+          # O usuário da aplicação não pode alterar a estrutura
+          if docker compose exec -T db mysql -usadpe_app -p"$APP_PW" -h127.0.0.1 escola -e "drop table turnos" 2>/dev/null; then
+            echo "::error::sadpe_app conseguiu apagar uma tabela"; exit 1
+          fi
+          echo "Esquema e permissões OK."
+
+      - name: Logs do banco (em caso de falha)
+        if: failure()
+        run: docker compose logs db
