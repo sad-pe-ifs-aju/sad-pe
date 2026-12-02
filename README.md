@@ -17,7 +17,8 @@ permanência estudantil. Projeto da disciplina de SAD — IFS Campus Aracaju.
 | Pasta | Equipe responsável |
 |---|---|
 | `frontend/` | `equipe-ux` |
-| `backend/` e `database/` | `equipe-algoritmo` |
+| `backend/` | `equipe-algoritmo` |
+| `database/` | `equipe-dados` |
 | `docs/` e demais arquivos | Ambas |
 
 ## Rodando o frontend

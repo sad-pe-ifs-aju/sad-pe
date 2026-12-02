@@ -34,11 +34,12 @@ Essa pasta **não faz parte do sistema**. O GitHub lê o que está nela e muda o
 ### `CODEOWNERS`: quem revisa cada pasta
 
 Define **qual equipe é dona de cada pasta**. Quando alguém abre um Pull Request que mexe em `frontend/`,
-o GitHub pede automaticamente a revisão da `equipe-ux`. Em `backend/`, da `equipe-algoritmo`.
+o GitHub pede automaticamente a revisão da `equipe-ux`. Em `backend/`, da `equipe-algoritmo`. Em `database/`, da `equipe-dados`.
 
 ```
 /frontend/   @sad-pe-ifs-aju/equipe-ux
 /backend/    @sad-pe-ifs-aju/equipe-algoritmo
+/database/   @sad-pe-ifs-aju/equipe-dados
 ```
 
 Cada linha segue o formato `caminho   @dono`.

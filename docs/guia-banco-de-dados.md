@@ -28,7 +28,7 @@ Pré-requisito: **Docker** com o plugin `docker compose`.
    A pasta com `700` impede que outros usuários da máquina cheguem até ele.
 
 2. **(Opcional) Coloque o arquivo de dados de alunos** em
-   `database/init/03-dados-alunos.sql.gz`. Peça o arquivo à `equipe-algoritmo`
+   `database/init/03-dados-alunos.sql.gz`. Peça o arquivo à `equipe-dados`
    **por um canal privado**, nunca pelo GitHub nem por grupo aberto.
    Sem ele, o banco sobe só com a estrutura e as tabelas de domínio, o que basta
    para desenvolver.

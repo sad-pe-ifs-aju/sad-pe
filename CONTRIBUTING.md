@@ -29,6 +29,7 @@ Todo PR precisa cumprir **duas regras, ao mesmo tempo**, para poder entrar na `m
    O GitHub pede a revisão da equipe certa automaticamente (veja `.github/CODEOWNERS`):
    - `frontend/` → `equipe-ux`
    - `backend/` → `equipe-algoritmo`
+   - `database/` → `equipe-dados`
    - demais arquivos → qualquer uma das duas
 
 | CI | Aprovação de outra pessoa | Pode fazer merge? |
