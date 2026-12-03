@@ -15,6 +15,27 @@ defaults:
 jobs:
   backend:
     runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: sad_pe
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -u root -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      SPRING_DATASOURCE_URL: "jdbc:mysql://localhost:3306/sad_pe?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      SPRING_JPA_HIBERNATE_DDL_AUTO: create-drop
+
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -22,9 +43,7 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: Dar permissão e descarregar H2 para testes
+      - name: Compilar e testar
         run: |
           chmod +x mvnw
-          ./mvnw -B dependency:get -Dartifact=com.h2database:h2:2.3.232
-      - name: Compilar e testar
-        run: ./mvnw -B verify -Dmaven.test.additionalClasspath=$HOME/.m2/repository/com/h2database/h2/2.3.232/h2-2.3.232.jar
+          ./mvnw -B verify
