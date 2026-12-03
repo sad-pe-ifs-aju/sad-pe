@@ -1,6 +1,5 @@
-# CI do backend: provisória até o código do backend (pom.xml) ser enviado.
-# Quando o código chegar, troque o passo "Placeholder" por build e testes
-# (exemplo de Maven em docs/guia-ci.md) e volte a usar working-directory: backend.
+# CI do backend — provisório até a stack ser definida.
+# Quando a stack for escolhida, troque o passo "Placeholder" por instalar dependências, testar e buildar.
 name: Backend CI
 
 # Roda em TODO PR (sem filtro de pasta) para poder ser verificação obrigatória na main.
@@ -9,15 +8,23 @@ on:
   push:
     branches: [main]
 
+defaults:
+  run:
+    working-directory: backend
+
 jobs:
   backend:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Placeholder
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Dar permissão e descarregar H2 para testes
         run: |
-          if [ -f backend/pom.xml ]; then
-            echo "backend/pom.xml encontrado: configure o build real neste workflow."
-          else
-            echo "Código do backend ainda não enviado (só a estrutura de pastas)."
-          fi
+          chmod +x mvnw
+          ./mvnw -B dependency:get -Dartifact=com.h2database:h2:2.3.232
+      - name: Compilar e testar
+        run: ./mvnw -B verify -Dmaven.test.additionalClasspath=$HOME/.m2/repository/com/h2database/h2/2.3.232/h2-2.3.232.jar
