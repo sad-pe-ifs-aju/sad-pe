@@ -1,6 +1,5 @@
-# CI do backend: provisória até o código do backend (pom.xml) ser enviado.
-# Quando o código chegar, troque o passo "Placeholder" por build e testes
-# (exemplo de Maven em docs/guia-ci.md) e volte a usar working-directory: backend.
+# CI do backend — provisório até a stack ser definida.
+# Quando a stack for escolhida, troque o passo "Placeholder" por instalar dependências, testar e buildar.
 name: Backend CI
 
 # Roda em TODO PR (sem filtro de pasta) para poder ser verificação obrigatória na main.
@@ -9,15 +8,42 @@ on:
   push:
     branches: [main]
 
+defaults:
+  run:
+    working-directory: backend
+
 jobs:
   backend:
     runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: sad_pe
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -u root -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      SPRING_DATASOURCE_URL: "jdbc:mysql://localhost:3306/sad_pe?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      SPRING_JPA_HIBERNATE_DDL_AUTO: create-drop
+
     steps:
       - uses: actions/checkout@v4
-      - name: Placeholder
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Compilar e testar
         run: |
-          if [ -f backend/pom.xml ]; then
-            echo "backend/pom.xml encontrado: configure o build real neste workflow."
-          else
-            echo "Código do backend ainda não enviado (só a estrutura de pastas)."
-          fi
+          chmod +x mvnw
+          ./mvnw -B verify
