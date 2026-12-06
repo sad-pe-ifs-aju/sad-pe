@@ -3,9 +3,6 @@ import type { FormEvent, ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
   ArrowUpRight,
   Bell,
   BookOpen,
@@ -20,11 +17,8 @@ import {
   CircleAlert,
   CircleHelp,
   Clock3,
-  Download,
   Ellipsis,
   Eye,
-  FileJson,
-  FileSpreadsheet,
   FileText,
   GraduationCap,
   HeartHandshake,
@@ -34,7 +28,6 @@ import {
   Mail,
   Menu,
   Plus,
-  Search,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
@@ -46,56 +39,13 @@ import {
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { ExportMenu } from "./components/ExportMenu";
+import { RiskQueuePage } from "./pages/RiskQueuePage";
 import { StudentSignals } from "./components/StudentSignals";
 import { studentEvidence } from "./student-evidence";
 
 type Page = "welcome" | "overview" | "risks" | "student" | "reports";
 type Risk = "Alto" | "Médio" | "Baixo" | "Observação";
-type SortKey = "priority" | "name" | "course" | "risk" | "frequency" | "owner";
-type StudentSort = { key: SortKey; direction: "asc" | "desc" };
-const sortOptions: { value: string; label: string; sort: StudentSort }[] = [
-  {
-    value: "priority-asc",
-    label: "Urgência de cuidado",
-    sort: { key: "priority", direction: "asc" },
-  },
-  { value: "name-asc", label: "Aluno · A a Z", sort: { key: "name", direction: "asc" } },
-  { value: "name-desc", label: "Aluno · Z a A", sort: { key: "name", direction: "desc" } },
-  {
-    value: "course-asc",
-    label: "Curso / etapa · A a Z",
-    sort: { key: "course", direction: "asc" },
-  },
-  {
-    value: "course-desc",
-    label: "Curso / etapa · Z a A",
-    sort: { key: "course", direction: "desc" },
-  },
-  {
-    value: "risk-asc",
-    label: "Risco · maior prioridade primeiro",
-    sort: { key: "risk", direction: "asc" },
-  },
-  {
-    value: "risk-desc",
-    label: "Risco · menor prioridade primeiro",
-    sort: { key: "risk", direction: "desc" },
-  },
-  {
-    value: "frequency-desc",
-    label: "Frequência · maior para menor",
-    sort: { key: "frequency", direction: "desc" },
-  },
-  {
-    value: "frequency-asc",
-    label: "Frequência · menor para maior",
-    sort: { key: "frequency", direction: "asc" },
-  },
-  { value: "owner-asc", label: "Responsável · A a Z", sort: { key: "owner", direction: "asc" } },
-  { value: "owner-desc", label: "Responsável · Z a A", sort: { key: "owner", direction: "desc" } },
-];
-const studentCollator = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
-const riskPriority: Record<Risk, number> = { Alto: 0, Médio: 1, Observação: 2, Baixo: 3 };
 type Student = {
   name: string;
   id: string;
@@ -256,41 +206,6 @@ function Badge({ risk }: { risk: Risk }) {
       <Icon icon={info.icon} size={13} />
       {formatRisk(risk)}
     </span>
-  );
-}
-function SortableHeader({
-  label,
-  column,
-  sort,
-  onSort,
-}: {
-  label: string;
-  column: Exclude<SortKey, "priority">;
-  sort: StudentSort;
-  onSort: (column: Exclude<SortKey, "priority">) => void;
-}) {
-  const active = sort.key === column;
-  return (
-    <th
-      scope="col"
-      aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}
-    >
-      <button
-        className={`table-sort-button ${active ? "active" : ""}`}
-        onClick={() => onSort(column)}
-        title={
-          active
-            ? `Inverter ordenação por ${label.toLowerCase()}`
-            : `Ordenar por ${label.toLowerCase()}`
-        }
-      >
-        {label}
-        <Icon
-          icon={active ? (sort.direction === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown}
-          size={12}
-        />
-      </button>
-    </th>
   );
 }
 function Logo({ compact = false, light = false }: { compact?: boolean; light?: boolean }) {
@@ -491,131 +406,6 @@ function MonthlyChart({ month, onSelect }: { month: number; onSelect: (value: nu
     </div>
   );
 }
-function ExportMenu({
-  data,
-  report = false,
-  notify,
-}: {
-  data: object[];
-  report?: boolean;
-  notify: (text: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const close = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("click", close);
-    return () => document.removeEventListener("click", close);
-  }, []);
-  async function exportFile(type: string) {
-    setOpen(false);
-    if (type === "PDF" || type === "Completo") {
-      const popup = window.open("", "_blank");
-      if (!popup) {
-        notify("Permita pop-ups para abrir o relatório de impressão.");
-        return;
-      }
-      const escape = (value: unknown) =>
-        String(value ?? "").replace(
-          /[&<>"']/g,
-          (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!,
-        );
-      popup.document.write(
-        `<html lang="pt-BR"><head><title>SAD-PE — Relatório</title><style>body{font:12px Arial;padding:36px;color:#193e37}h1{font-size:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:9px;text-align:left}p{color:#687873}@media print{@page{size:landscape}}</style></head><body><h1>SAD-PE — Sistema de Apoio à Decisão para Permanência e Êxito</h1><h2>${type === "Completo" ? "Relatório gerencial completo" : "Relatório de acompanhamento"}</h2><p>Campus Aracaju · 2026 · B1 (Parcial) · Dados fictícios e demonstrativos</p>${type === "Completo" ? "<p>1.248 alunos · 86 em risco alto · 42 intervenções em andamento · 84% de sucesso nas intervenções. Os indicadores agregados representam o cenário demonstrativo; a tabela contém a amostra disponível.</p>" : ""}<table><thead><tr>${Object.keys(
-          data[0] || {},
-        )
-          .map((k) => `<th>${escape(k)}</th>`)
-          .join("")}</tr></thead><tbody>${data
-          .map(
-            (row) =>
-              `<tr>${Object.values(row)
-                .map((v) => `<td>${escape(v)}</td>`)
-                .join("")}</tr>`,
-          )
-          .join(
-            "",
-          )}</tbody></table><p>O risco é um sinal para avaliação humana, não um diagnóstico automático.</p><script>window.onload=()=>window.print()</script></body></html>`,
-      );
-      popup.document.close();
-      return;
-    }
-    if (type === "XLSX" || type === "CSV") {
-      try {
-        const XLSX = await import("xlsx");
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(data), "Acompanhamento");
-        XLSX.writeFile(workbook, `sad-pe-2026-b1.${type.toLowerCase()}`, {
-          bookType: type === "CSV" ? "csv" : "xlsx",
-        });
-      } catch {
-        notify("Não foi possível exportar. Tente novamente.");
-        return;
-      }
-    } else {
-      const url = URL.createObjectURL(
-        new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
-      );
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "sad-pe-2026-b1.json";
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-    notify(`Arquivo ${type} exportado com sucesso.`);
-  }
-  return (
-    <div className="dropdown-anchor" ref={ref}>
-      <button className="button secondary" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <Icon icon={Download} />
-        {report ? "Exportar resumo / dados" : "Exportar lista"}
-        <Icon icon={ChevronDown} size={15} />
-      </button>
-      {open && (
-        <div className="dropdown export-menu">
-          <div className="dropdown-label">EXPORTAR DADOS DEMONSTRATIVOS</div>
-          {[
-            {
-              type: "CSV",
-              title: "Exportar planilha",
-              sub: ".CSV · Dados brutos",
-              icon: FileSpreadsheet,
-            },
-            {
-              type: "XLSX",
-              title: "Exportar Excel",
-              sub: ".XLSX · Com filtros aplicados",
-              icon: FileSpreadsheet,
-            },
-            {
-              type: "PDF",
-              title: "Exportar relatório",
-              sub: ".PDF · Salvar pela impressão",
-              icon: FileText,
-            },
-            {
-              type: report ? "Completo" : "JSON",
-              title: report ? "Relatório gerencial completo" : "Exportar JSON",
-              sub: report ? "Indicadores e panorama geral" : ".JSON · Integração e pesquisa",
-              icon: report ? BookOpen : FileJson,
-            },
-          ].map((item) => (
-            <button key={item.type} onClick={() => exportFile(item.type)}>
-              <Icon icon={item.icon} />
-              <span>
-                {item.title}
-                <small>{item.sub}</small>
-              </span>
-              <Icon icon={ArrowUpRight} size={15} />
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 export default function App() {
   const [page, setPage] = useState<Page>("welcome");
   const [collapsed, setCollapsed] = useState(false);
@@ -624,25 +414,6 @@ export default function App() {
   const [toast, setToast] = useState("");
   const [profile, setProfile] = useState("Equipe Pedagógica");
   const [period, setPeriod] = useState("2026 · B1 (Parcial)");
-  const [risk, setRisk] = useState("all");
-  const [course, setCourse] = useState("all");
-  const [owner, setOwner] = useState("all");
-  const [search, setSearch] = useState("");
-  const [tab, setTab] = useState("all");
-  const [sort, setSort] = useState<StudentSort>({ key: "priority", direction: "asc" });
-  function sortByColumn(column: Exclude<SortKey, "priority">) {
-    setSort((previous) => ({
-      key: column,
-      direction:
-        previous.key === column
-          ? previous.direction === "asc"
-            ? "desc"
-            : "asc"
-          : column === "frequency"
-            ? "desc"
-            : "asc",
-    }));
-  }
   const [student, setStudent] = useState<Student>(students[0]);
   const [cases, setCases] = useState<
     Record<string, { actions: Action[]; records: { title: string; text: string; date: string }[] }>
@@ -672,11 +443,6 @@ export default function App() {
     setRecordText("");
     navigate("student");
   }
-  function filterRisk(value: string) {
-    setRisk(value);
-    setTab("all");
-    navigate("risks");
-  }
   const evidence = studentEvidence[student.id];
   const currentCase = cases[student.id] || {
     actions: initialActions.map((a) => ({
@@ -704,53 +470,6 @@ export default function App() {
   function updateCase(value: typeof currentCase) {
     setCases((prev) => ({ ...prev, [student.id]: value }));
   }
-  const filtered = students
-    .filter(
-      (s) =>
-        (risk === "all" || s.risk === risk) &&
-        (course === "all" || s.course === course) &&
-        (owner === "all" || s.owner === owner) &&
-        (s.name
-          .toLowerCase()
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .includes(
-            search
-              .toLowerCase()
-              .normalize("NFD")
-              .replace(/[\u0300-\u036f]/g, ""),
-          ) ||
-          `DEMO-${s.id}`.toLowerCase().includes(search.toLowerCase())) &&
-        (tab === "all" ||
-          (tab === "priority" && s.risk !== "Baixo") ||
-          (tab === "contact" && s.risk === "Alto")),
-    )
-    .sort((a, b) => {
-      let comparison = 0;
-      switch (sort.key) {
-        case "name":
-          comparison = studentCollator.compare(a.name, b.name);
-          break;
-        case "course":
-          comparison = studentCollator.compare(a.course, b.course) || a.year - b.year;
-          break;
-        case "risk":
-          comparison = riskPriority[a.risk] - riskPriority[b.risk];
-          break;
-        case "owner":
-          comparison = studentCollator.compare(a.owner, b.owner);
-          break;
-        case "frequency":
-        case "priority":
-          comparison = a.frequency - b.frequency;
-          break;
-      }
-      return (
-        comparison * (sort.direction === "asc" ? 1 : -1) ||
-        studentCollator.compare(a.name, b.name) ||
-        studentCollator.compare(a.id, b.id)
-      );
-    });
   const exportData = (items: Student[]) =>
     items.map((s) => ({
       Aluno: s.name,
@@ -1014,12 +733,13 @@ export default function App() {
                 <button
                   key={item.id}
                   className={page === item.id ? "active" : ""}
+                  aria-label={item.label}
+                  aria-current={page === item.id ? "page" : undefined}
                   title={collapsed ? item.label : undefined}
                   onClick={() => navigate(item.id as Page)}
                 >
                   <Icon icon={item.icon} size={20} />
                   <span>{item.label}</span>
-                  {item.id === "risks" && <b>86</b>}
                 </button>
               ))}
             </nav>
@@ -1065,28 +785,32 @@ export default function App() {
               </strong>
             </div>
             <div className="topbar-right">
-              <span className="campus-select">
-                <Building2 size={16} />
-                <select aria-label="Campus">
-                  <option>Campus Aracaju</option>
-                </select>
-              </span>
-              <div className="topbar-divider" />
-              <span className="semester-select">
-                <CalendarDays size={15} />
-                <select
-                  aria-label="Período"
-                  value={period}
-                  onChange={(e) => {
-                    setPeriod(e.target.value);
-                    notify("O protótipo apresenta o recorte demonstrativo de 2026 · B1 (Parcial).");
-                  }}
-                >
-                  <option value="2026 · B1 (Parcial)">2026 · B1 (Parcial)</option>
-                </select>
-                <ChevronDown size={12} />
-              </span>
-              <div className="topbar-divider" />
+              {page !== "risks" && (
+                <>
+                  <span className="campus-select">
+                    <Building2 size={16} />
+                    <select aria-label="Campus">
+                      <option>Campus Aracaju</option>
+                    </select>
+                  </span>
+                  <div className="topbar-divider" />
+                  <span className="semester-select">
+                    <CalendarDays size={15} />
+                    <select
+                      aria-label="Período"
+                      value={period}
+                      onChange={(e) => {
+                        setPeriod(e.target.value);
+                        notify("O protótipo apresenta o recorte demonstrativo de 2026 · B1 (Parcial).");
+                      }}
+                    >
+                      <option value="2026 · B1 (Parcial)">2026 · B1 (Parcial)</option>
+                    </select>
+                    <ChevronDown size={12} />
+                  </span>
+                  <div className="topbar-divider" />
+                </>
+              )}
               <div className="dropdown-anchor">
                 <button
                   className="icon-button notification-button"
@@ -1230,7 +954,7 @@ export default function App() {
                   </span>
                 </div>
                 <div className="kpi-grid">
-                  <button className="kpi-card" onClick={() => filterRisk("all")}>
+                  <button className="kpi-card" onClick={() => navigate("risks")}>
                     <div className="kpi-top">
                       <span>Total de estudantes</span>
                       <span className="kpi-icon neutral">
@@ -1248,7 +972,7 @@ export default function App() {
                       <span>em relação a 2026.1</span>
                     </div>
                   </button>
-                  <button className="kpi-card" onClick={() => filterRisk("Alto")}>
+                  <button className="kpi-card" onClick={() => navigate("risks")}>
                     <div className="kpi-top">
                       <span>Risco alto</span>
                       <span className="kpi-icon red">
@@ -1264,7 +988,7 @@ export default function App() {
                       <ArrowUpRight size={14} />
                     </div>
                   </button>
-                  <button className="kpi-card" onClick={() => filterRisk("Observação")}>
+                  <button className="kpi-card" onClick={() => navigate("risks")}>
                     <div className="kpi-top">
                       <span>Em observação</span>
                       <span className="kpi-icon blue">
@@ -1328,13 +1052,9 @@ export default function App() {
                     </p>
                   </div>
                   <button
-                    onClick={() => {
-                      setTab("contact");
-                      setRisk("all");
-                      navigate("risks");
-                    }}
+                    onClick={() => navigate("risks")}
                   >
-                    Ver prioridades de hoje
+                    Ver fila de priorização
                     <ArrowRight size={16} />
                   </button>
                 </div>
@@ -1442,8 +1162,8 @@ export default function App() {
                           {((riskInfo[chartRisk].count / 1248) * 100).toFixed(1).replace(".", ",")}%
                           do total
                         </span>
-                        <button onClick={() => filterRisk(chartRisk)}>
-                          Filtrar alunos nesta categoria
+                        <button onClick={() => navigate("risks")}>
+                          Ver fila de priorização
                           <ArrowRight size={13} />
                         </button>
                       </div>
@@ -1521,13 +1241,9 @@ export default function App() {
                           <span>·</span>
                           <button
                             className="text-button"
-                            onClick={() => {
-                              setCourse(selectedCourse);
-                              setRisk("all");
-                              navigate("risks");
-                            }}
+                            onClick={() => navigate("risks")}
                           >
-                            Ver estudantes deste curso
+                            Ver fila de priorização
                             <ArrowRight size={13} />
                           </button>
                         </>
@@ -1601,11 +1317,7 @@ export default function App() {
                     ))}
                     <button
                       className="panel-link"
-                      onClick={() => {
-                        setTab("contact");
-                        setRisk("all");
-                        navigate("risks");
-                      }}
+                      onClick={() => navigate("risks")}
                     >
                       Ver todas as prioridades
                       <ArrowRight size={15} />
@@ -1628,308 +1340,8 @@ export default function App() {
                 </div>
               </>
             )}
-            {page === "risks" && (
-              <>
-                <div className="page-heading">
-                  <div>
-                    <div className="section-eyebrow">CADA ESTUDANTE, UMA TRAJETÓRIA</div>
-                    <h1>Riscos e prioridades</h1>
-                    <p>Identifique sinais, compreenda contextos e transforme atenção em cuidado.</p>
-                  </div>
-                  <ExportMenu data={exportData(filtered)} notify={notify} />
-                </div>
-                <div className="risk-summary-grid">
-                  {(Object.keys(riskInfo) as Risk[]).map((r) => {
-                    const info = riskInfo[r];
-                    return (
-                      <button
-                        key={r}
-                        className={`risk-summary ${risk === r ? "selected" : ""}`}
-                        onClick={() => {
-                          setRisk(risk === r ? "all" : r);
-                          setTab("all");
-                        }}
-                      >
-                        <span className={`summary-icon ${info.color}`}>
-                          <Icon icon={info.icon} size={21} />
-                        </span>
-                        <div>
-                          <div>
-                            <strong className={`${info.color}-text`}>{info.count}</strong>
-                            <span>{formatRisk(r)}</span>
-                          </div>
-                          <small>{info.detail}</small>
-                        </div>
-                        <ArrowUpRight size={15} />
-                      </button>
-                    );
-                  })}
-                </div>
-                <section className="panel students-panel">
-                  <div className="list-tabs">
-                    {[
-                      { id: "all", name: "Todos os alunos", count: "1.248" },
-                      { id: "priority", name: "Prioridades abertas", count: "146" },
-                      { id: "contact", name: "Contato pendente", count: "12" },
-                    ].map((t) => (
-                      <button
-                        className={tab === t.id ? "active" : ""}
-                        key={t.id}
-                        onClick={() => setTab(t.id)}
-                      >
-                        {t.name}
-                        <span>{t.count}</span>
-                      </button>
-                    ))}
-                    <span className="table-sample-label">AMOSTRA DEMONSTRATIVA</span>
-                  </div>
-                  <div className="filter-section">
-                    <div className="filters">
-                      <label className="search-input">
-                        <Search size={17} />
-                        <input
-                          aria-label="Buscar por nome ou matrícula"
-                          placeholder="Buscar por nome ou matrícula"
-                          value={search}
-                          onChange={(e) => setSearch(e.target.value)}
-                        />
-                        {search && (
-                          <button onClick={() => setSearch("")} aria-label="Limpar busca">
-                            <X size={15} />
-                          </button>
-                        )}
-                      </label>
-                      <select
-                        aria-label="Filtrar por curso"
-                        value={course}
-                        onChange={(e) => setCourse(e.target.value)}
-                      >
-                        <option value="all">Todos os cursos</option>
-                        {["Informática", "Mecânica", "Edificações", "Administração"].map((c) => (
-                          <option key={c}>{c}</option>
-                        ))}
-                      </select>
-                      <select
-                        aria-label="Filtrar por risco"
-                        value={risk}
-                        onChange={(e) => setRisk(e.target.value)}
-                      >
-                        <option value="all">Todos os riscos</option>
-                        {(Object.keys(riskInfo) as Risk[]).map((r) => (
-                          <option key={r} value={r}>
-                            {formatRisk(r)}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        aria-label="Filtrar por responsável"
-                        value={owner}
-                        onChange={(e) => setOwner(e.target.value)}
-                      >
-                        <option value="all">Todos os responsáveis</option>
-                        {["Mariana Lima", "Rafael Costa", "Juliana Rocha"].map((n) => (
-                          <option key={n}>{n}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="filter-meta">
-                      <span>
-                        Recorte: <span className="subtle-tag">{period}</span>
-                        <button
-                          onClick={() => {
-                            setSearch("");
-                            setRisk("all");
-                            setCourse("all");
-                            setOwner("all");
-                            setTab("all");
-                          }}
-                        >
-                          Limpar filtros
-                        </button>
-                      </span>
-                      <label>
-                        <SlidersHorizontal size={14} />
-                        <select
-                          aria-label="Ordenar alunos"
-                          value={`${sort.key}-${sort.direction}`}
-                          onChange={(e) => {
-                            const option = sortOptions.find(
-                              (item) => item.value === e.target.value,
-                            );
-                            if (option) setSort(option.sort);
-                          }}
-                        >
-                          {sortOptions.map((option) => (
-                            <option key={option.value} value={option.value}>
-                              {option.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    </div>
-                  </div>
-                  <div className="student-alert">
-                    <TriangleAlert size={16} />
-                    <span>
-                      <strong>Ana Clara Souza precisa de contato inicial hoje.</strong> Frequência
-                      de 62% e três entregas pendentes.
-                    </span>
-                    <button onClick={() => openStudent(students[0])}>
-                      Intervir agora
-                      <ArrowRight size={14} />
-                    </button>
-                  </div>
-                  <div className="table-scroll">
-                    <table className="students-table">
-                      <thead>
-                        <tr>
-                          <SortableHeader
-                            label="ALUNO / MATRÍCULA"
-                            column="name"
-                            sort={sort}
-                            onSort={sortByColumn}
-                          />
-                          <SortableHeader
-                            label="CURSO / ETAPA"
-                            column="course"
-                            sort={sort}
-                            onSort={sortByColumn}
-                          />
-                          <SortableHeader
-                            label="RISCO"
-                            column="risk"
-                            sort={sort}
-                            onSort={sortByColumn}
-                          />
-                          <SortableHeader
-                            label="FREQUÊNCIA"
-                            column="frequency"
-                            sort={sort}
-                            onSort={sortByColumn}
-                          />
-                          <th scope="col">SINAL / ACOMPANHAMENTO</th>
-                          <SortableHeader
-                            label="RESPONSÁVEL"
-                            column="owner"
-                            sort={sort}
-                            onSort={sortByColumn}
-                          />
-                          <th>
-                            <span className="sr-only">Ver aluno</span>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filtered.map((s) => (
-                          <tr
-                            key={s.id}
-                            onClick={() => openStudent(s)}
-                            className={s.id === "0241" ? "highlight-row" : ""}
-                          >
-                            <td>
-                              <div className="student-name">
-                                <Avatar name={s.name} />
-                                <div>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      openStudent(s);
-                                    }}
-                                  >
-                                    {s.name}
-                                  </button>
-                                  <small>DEMO-{s.id}</small>
-                                </div>
-                              </div>
-                            </td>
-                            <td>
-                              Técnico em {s.course}
-                              <small>Integrado · {s.year}º ano</small>
-                            </td>
-                            <td>
-                              <Badge risk={s.risk} />
-                            </td>
-                            <td>
-                              <div className={`frequency ${riskInfo[s.risk].color}-text`}>
-                                <strong>{s.frequency}%</strong>
-                                <span>
-                                  <i
-                                    style={{ width: `${s.frequency}%` }}
-                                    className={`${riskInfo[s.risk].color}-bg`}
-                                  />
-                                </span>
-                              </div>
-                            </td>
-                            <td>
-                              <span className="signal-label">
-                                {s.risk === "Alto" && <TriangleAlert size={12} />}
-                                {s.signal}
-                              </span>
-                              <small className={s.id === "0241" ? "red-text" : ""}>
-                                {s.status}
-                              </small>
-                            </td>
-                            <td>
-                              <span className="owner-name">{s.owner}</span>
-                            </td>
-                            <td>
-                              <ArrowUpRight size={16} />
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    {filtered.length === 0 && (
-                      <div className="empty-state">
-                        <Search size={30} />
-                        <h3>Nenhum estudante encontrado</h3>
-                        <p>Experimente outros termos ou ajuste os filtros.</p>
-                        <button
-                          className="text-button"
-                          onClick={() => {
-                            setSearch("");
-                            setRisk("all");
-                            setCourse("all");
-                            setOwner("all");
-                            setTab("all");
-                          }}
-                        >
-                          Limpar todos os filtros
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                  <div className="table-bottom">
-                    <span>
-                      Mostrando <strong>{filtered.length}</strong> de 8 alunos da amostra{" "}
-                      <span className="context-dot">·</span> Universo demonstrativo: 1.248
-                    </span>
-                    <span className="sample-pagination">
-                      <button disabled aria-label="Página anterior">
-                        <ChevronLeft size={15} />
-                      </button>
-                      <button className="active" aria-current="page">
-                        1
-                      </button>
-                      <button disabled aria-label="Próxima página">
-                        <ChevronRight size={15} />
-                      </button>
-                    </span>
-                  </div>
-                </section>
-                <div className="criteria-note">
-                  <CircleAlert size={16} />
-                  <p>
-                    A classificação considera sinais fictícios de frequência e desempenho. “Em
-                    observação” indica uma situação a validar, não um risco confirmado.
-                  </p>
-                  <button onClick={() => setModal("methodology")}>
-                    Entender os critérios
-                    <ArrowUpRight size={13} />
-                  </button>
-                </div>
-              </>
-            )}
+            {page === "risks" && <RiskQueuePage notify={notify} />}
+
             {page === "student" && (
               <>
                 <button className="back-link" onClick={() => navigate("risks")}>
@@ -2155,8 +1567,8 @@ export default function App() {
             <footer className="app-footer">
               <span>
                 <ShieldCheck size={14} />
-                Dados exclusivamente fictícios. O risco é um sinal para avaliação humana, não um
-                diagnóstico automático.
+                {page !== "risks" && "Dados demonstrativos. "}
+                O risco é um sinal para avaliação humana, não um diagnóstico automático.
               </span>
               <span>
                 Feito para cuidar. <Sprout size={14} />
