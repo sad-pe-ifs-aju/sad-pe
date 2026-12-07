@@ -1,4 +1,5 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Manrope:wght@400;500;550;600;650;700;750;800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap");
 @import "tailwindcss";
 
 @theme {
@@ -9,7 +10,7 @@
     font-family: "DM Sans", sans-serif;
     color: #263c38;
     background: #f5f7f6;
-    font-size: 13px;
+    font-size: 16px;
     -webkit-font-smoothing: antialiased;
   }
   button,
@@ -153,27 +154,20 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 72px;
-  height: 88px;
-  padding: 6px;
-  background: #fff;
-  border: 1px solid #e3e9e6;
-  border-radius: 6px;
+  width: 56px;
+  height: 62px;
+  background: #e6efe3;
+  color: #226b55;
+  border-radius: 18px 6px 18px 6px;
   flex-shrink: 0;
-}
-.brand-mark img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
 }
 .brand strong {
   display: block;
-  font-family: "Manrope", sans-serif;
-  font-size: 20px;
-  line-height: 1.4;
-  font-weight: 650;
-  letter-spacing: -0.2px;
+  font-family: "Outfit", "Manrope", sans-serif;
+  font-size: 28px;
+  line-height: 1.08;
+  font-weight: 700;
+  letter-spacing: -0.7px;
 }
 .brand div > span {
   display: block;
@@ -182,7 +176,7 @@ button {
   line-height: 1.5;
   letter-spacing: 0;
   margin-top: 6px;
-  color: #6e8175;
+  color: #486257;
 }
 .brand.light {
   color: #f3f7f1;
@@ -191,8 +185,8 @@ button {
   gap: 17px;
 }
 .brand.light .brand-mark {
-  background: #fff;
-  border-color: #fff;
+  background: #2a5346;
+  color: #bce1ad;
 }
 .brand.compact .brand-mark {
   width: 43px;
@@ -201,7 +195,7 @@ button {
 }
 .brand.light strong {
   font-size: 19px;
-  font-weight: 500;
+  font-weight: 700;
   line-height: 1.45;
   letter-spacing: -0.35px;
 }
@@ -3976,6 +3970,147 @@ button {
   }
   .toast > button {
     margin-left: 4px;
+  }
+}
+/* Reading defaults for the institutional and administrative surfaces. */
+:root {
+  --reading-ink: #263c38;
+  --reading-secondary: #476055;
+}
+.welcome .welcome-copy > p {
+  font-size: 17px;
+  color: var(--reading-secondary);
+}
+.welcome h1 > span,
+.app-shell .page-heading h1 > span {
+  color: #426d55;
+}
+.brand div > span {
+  font-size: 14px;
+}
+.brand.light div > span {
+  font-size: 14px;
+  color: #d8e7db;
+}
+.welcome :is(p, small, .welcome-trust, .methodology-link, .welcome-footer, .muted, .care-path strong, .floating-note strong, .care-card-footer > span),
+.app-shell :is(p, small, .panel-footnote, .chart-detail, .chart-legend, .risk-legend button, .bar-label, .topbar-breadcrumb, .overview-context, .filter-meta, .table-bottom, .app-footer, .student-alert, .list-tabs > button),
+.modal :is(p, label, input, select, textarea, .modal-copy) {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--reading-secondary);
+}
+.app-shell :is(.sidebar small, .sidebar p) {
+  color: #d8e7db;
+}
+.app-shell :is(.section-eyebrow, .table-sample-label, .count-badge, .subtle-tag),
+.welcome :is(.eyebrow, .art-caption, .art-bottom, .care-card-top > span:nth-child(2)) {
+  font-size: 12px;
+  color: var(--reading-secondary);
+}
+.app-shell :is(.panel h2, .record-panel h2) {
+  font-size: 17px;
+  color: var(--reading-ink);
+}
+.app-shell :is(.students-table th, .students-table td, .student-name button, .priority-student strong, .priority-student small, .signal-label, .owner-name, .filters select, .search-input input, .filter-meta select, .filter-meta button, .panel-link),
+.welcome .welcome-header nav > button:not(.button),
+.welcome .button,
+.app-shell .button,
+.modal .button {
+  font-size: 14px;
+}
+.app-shell :is(.students-table th, .students-table td, .filters select, .search-input input, .filter-meta select, .filter-meta button, .priority-student small) {
+  color: var(--reading-secondary);
+}
+.app-shell .search-input input::placeholder {
+  color: #526c60;
+}
+.app-shell :is(.table-sort-button, .filters select, .search-input input, .priority-student, .panel-link, .button),
+.welcome .button,
+.modal .button {
+  min-height: 44px;
+}
+.app-shell .students-table td small {
+  white-space: normal;
+}
+.app-shell .students-table .red-text {
+  color: #96392f !important;
+}
+.app-shell .side-nav > button {
+  font-size: 14px;
+  min-height: 44px;
+  white-space: normal;
+}
+.app-shell :is(.kpi-top > span:first-child, .kpi-bottom, .risk-summary > div > div > span) {
+  font-size: 14px;
+  color: var(--reading-secondary);
+  white-space: normal;
+}
+.app-shell .kpi-bottom {
+  height: auto;
+  flex-wrap: wrap;
+}
+.app-shell :is(.risk-summary small, .chart-legend > span, .demo-banner > span) {
+  white-space: normal;
+}
+.app-shell :is(.chart-legend, .overview-context, .filter-meta, .demo-banner) {
+  flex-wrap: wrap;
+}
+.app-shell .risk-chart-content {
+  flex-wrap: wrap;
+}
+.app-shell .risk-legend {
+  min-width: min(100%, 190px);
+}
+.line-chart text {
+  font-size: 12px;
+  fill: #476055;
+}
+.welcome-copy .button.big {
+  white-space: normal;
+  text-align: left;
+}
+.welcome .welcome-art {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: center;
+  min-height: 0;
+  padding: clamp(16px, 3vw, 36px);
+  overflow: hidden;
+}
+.welcome .welcome-main {
+  padding-block: clamp(16px, 4vh, 40px);
+  gap: clamp(20px, 4vw, 56px);
+}
+.welcome .welcome-copy h1 {
+  font-size: clamp(32px, 4vw, 58px);
+  margin-block: 16px;
+}
+.welcome-art .care-card {
+  width: 100%;
+  max-width: 390px;
+  padding: clamp(14px, 2vw, 24px);
+  transform: none;
+}
+.welcome-art .care-path::after {
+  display: none;
+}
+.welcome-art :is(.art-icon, .care-path > span, .floating-note > span) {
+  flex-shrink: 0;
+}
+.welcome-art .care-card h2 {
+  margin-block: 10px 14px;
+}
+.welcome-art .care-path {
+  margin-bottom: 12px;
+}
+.welcome-art .care-path:last-child {
+  margin-bottom: 0;
+}
+@media (max-width: 600px) {
+  .app-shell .list-tabs {
+    flex-wrap: wrap;
+    gap: 0 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -33,6 +33,13 @@ pnpm dev
 
 Acesse http://localhost:5173.
 
+A tela **Riscos e prioridades** consulta `GET /api/priorizacao/fila-atual`.
+Inicie o [backend](backend/README.md) com acesso ao MySQL antes de abrir a tela.
+Em desenvolvimento, o Vite encaminha `/api` para `http://127.0.0.1:8080`.
+Se a API estiver em outra porta, defina `SADPE_API_PROXY_TARGET` antes de executar `pnpm dev`.
+No build de produção, sirva `/api` na mesma origem ou defina `VITE_API_BASE_URL` no build
+e configure o backend para aceitar requisições da origem do frontend.
+
 Outros comandos: `pnpm build` (build de produção), `pnpm typecheck` (checagem de tipos), `pnpm format` (formatação).
 
 ## Rodando o banco de dados

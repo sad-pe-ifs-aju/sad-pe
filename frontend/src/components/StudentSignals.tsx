@@ -1,16 +1,25 @@
 import {
   CalendarDays,
-  CircleAlert,
-  FileText,
+  Gauge,
   GraduationCap,
   Mail,
+  Scale,
   ShieldCheck,
 } from "lucide-react";
-import { averageGrade, DEMO_MIN_FREQUENCY, DEMO_PASSING_GRADE } from "../student-evidence";
+import {
+  calculatePartialAverage,
+  MIN_FREQUENCY,
+  PASSING_GRADE,
+} from "../student-evidence";
 import type { StudentEvidence } from "../student-evidence";
 
-const formatGrade = (value: number) =>
-  value.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+const formatGrade = (value: number | null) =>
+  value === null
+    ? "—"
+    : value.toLocaleString("pt-BR", {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      });
 
 export function StudentSignals({
   evidence,
@@ -25,74 +34,96 @@ export function StudentSignals({
   frequency: number;
   period: string;
 }) {
-  const change = frequency - evidence.attendance.previousFrequency;
-  const subjectsWithPending = new Set(evidence.pending.map((item) => item.subject)).size;
   return (
     <section className="panel signals-panel">
       <div className="panel-heading">
         <div>
-          <h2>Evidências do sinal identificado</h2>
-          <p>{period} · Registros acadêmicos simulados</p>
+          <h2>Evidências e composição do score</h2>
+          <p>{period} · Registros consolidados do histórico escolar</p>
         </div>
-        <span className="subtle-tag">Dados fictícios</span>
+        <span className="subtle-tag">
+          Score: {evidence.score.toLocaleString("pt-BR", { minimumFractionDigits: 1 })} pts
+        </span>
       </div>
+
       <div className="evidence-reason">
-        <span className="evidence-label">SINAL / ACOMPANHAMENTO</span>
+        <span className="evidence-label">SINAL PRINCIPAL IDENTIFICADO</span>
         <h3>{signal}</h3>
         <p>{evidence.explanation}</p>
       </div>
+
+      {/* Tabela de Notas por Bimestre (vw_notas_pivot) */}
       <div className="grade-evidence">
         <div className="evidence-section-heading">
           <GraduationCap size={16} />
-          <h3>Notas por disciplina crítica</h3>
+          <h3>Desempenho e frequência por disciplina</h3>
         </div>
         <p className="evidence-caption">
-          Escala de 0 a 10 · Média parcial = (A1 + A2) ÷ 2 · Referência ilustrativa:{" "}
-          {formatGrade(DEMO_PASSING_GRADE)}
+          Escala de 0 a 10 · Média parcial dos bimestres lançados · Referência:{" "}
+          {formatGrade(PASSING_GRADE)}
         </p>
         <div className="table-scroll">
           <table className="evidence-table">
             <caption className="sr-only">
-              Notas de Matemática e Física e motivo do sinal acadêmico
+              Notas bimestrais (B1 a B4) e frequência por disciplina
             </caption>
             <thead>
               <tr>
                 <th scope="col">Disciplina</th>
-                <th scope="col">A1</th>
-                <th scope="col">A2</th>
-                <th scope="col">Média parcial</th>
+                <th scope="col">B1</th>
+                <th scope="col">B2</th>
+                <th scope="col">B3</th>
+                <th scope="col">B4</th>
+                <th scope="col">Média</th>
+                <th scope="col">Freq.</th>
                 <th scope="col">Situação</th>
               </tr>
             </thead>
             <tbody>
               {evidence.grades.map((grade) => {
-                const average = averageGrade(grade);
-                const low = average !== null && average < DEMO_PASSING_GRADE;
+                const average = calculatePartialAverage(grade);
+                const lowGrade = average !== null && average < PASSING_GRADE;
+                const lowFreq = grade.frequencyPct < MIN_FREQUENCY;
                 return (
-                  <tr key={grade.subject} className={low ? "low-grade-row" : ""}>
-                    <th scope="row">{grade.subject}</th>
-                    <td>{formatGrade(grade.assessment1)}</td>
+                  <tr
+                    key={grade.disciplineCode}
+                    className={lowGrade || lowFreq ? "low-grade-row" : ""}
+                  >
+                    <th scope="row">
+                      <div>{grade.subject}</div>
+                      <small className="font-normal text-[#687873]">
+                        {grade.disciplineCode}
+                      </small>
+                    </th>
+                    <td>{formatGrade(grade.b1)}</td>
+                    <td>{formatGrade(grade.b2)}</td>
+                    <td>{formatGrade(grade.b3)}</td>
+                    <td>{formatGrade(grade.b4)}</td>
                     <td>
-                      {grade.assessment2 === null ? (
-                        <span title="Avaliação sem lançamento">Não lançada</span>
-                      ) : (
-                        formatGrade(grade.assessment2)
-                      )}
-                    </td>
-                    <td>
-                      <strong className={low ? "red-text" : ""}>
-                        {average === null ? "Não calculada" : formatGrade(average)}
+                      <strong className={lowGrade ? "red-text" : ""}>
+                        {average === null ? "—" : formatGrade(average)}
                       </strong>
                     </td>
                     <td>
+                      <span className={lowFreq ? "red-text font-semibold" : ""}>
+                        {grade.frequencyPct}%
+                      </span>
+                    </td>
+                    <td>
                       <span
-                        className={`badge ${average === null ? "blue" : low ? "red" : "green"}`}
+                        className={`badge ${
+                          average === null
+                            ? "blue"
+                            : lowGrade || lowFreq
+                              ? "red"
+                              : "green"
+                        }`}
                       >
                         {average === null
                           ? "A validar"
-                          : low
-                            ? "Baixo rendimento"
-                            : "Dentro da referência"}
+                          : lowGrade || lowFreq
+                            ? "Atenção"
+                            : "Regular"}
                       </span>
                     </td>
                   </tr>
@@ -102,84 +133,85 @@ export function StudentSignals({
           </table>
         </div>
         <p className="evidence-caption">
-          Notas parciais, sem conclusão sobre aprovação. Critérios demonstrativos, não uma regra
-          oficial do IFS.
+          Notas parciais registradas no período letivo.
         </p>
       </div>
+
+      {/* Cards de Indicadores Consolidados */}
       <div className="signal-cards">
-        <div className={frequency < DEMO_MIN_FREQUENCY ? "red" : change < 0 ? "amber" : "green"}>
+        <div className={frequency < MIN_FREQUENCY ? "red" : "green"}>
           <span>
-            Frequência recente
+            Frequência geral
             <CalendarDays size={15} />
           </span>
           <strong>{frequency}%</strong>
           <small>
-            {evidence.attendance.attended} presenças em {evidence.attendance.scheduled} aulas ·{" "}
-            {evidence.attendance.scheduled - evidence.attendance.attended} faltas
-          </small>
-          <small>
-            30 dias anteriores: {evidence.attendance.previousFrequency}% · {change > 0 ? "+" : ""}
-            {change} p.p.
+            Referência mínima institucional: {MIN_FREQUENCY}%
           </small>
         </div>
-        <div className={evidence.pending.length ? "amber" : "green"}>
+
+        <div
+          className={
+            evidence.urgencyLevel === "Crítica"
+              ? "red"
+              : evidence.urgencyLevel === "Alta"
+                ? "amber"
+                : "blue"
+          }
+        >
           <span>
-            Entregas pendentes
-            <FileText size={15} />
+            Score de priorização
+            <Gauge size={15} />
           </span>
-          <strong>{evidence.pending.length}</strong>
-          <small>
-            {subjectsWithPending
-              ? `Em ${subjectsWithPending} ${subjectsWithPending === 1 ? "disciplina" : "disciplinas"}`
-              : "Nenhuma atividade pendente"}
-          </small>
+          <strong>
+            {evidence.score.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}
+          </strong>
+          <small>Urgência {evidence.urgencyLevel}</small>
         </div>
+
         <div className="blue">
           <span>
-            Último registro de contato
+            Último atendimento
             <Mail size={15} />
           </span>
-          <strong>{evidence.contact.date}</strong>
-          <small>{evidence.contact.outcome}</small>
+          <strong>{evidence.lastContact.date}</strong>
+          <small>{evidence.lastContact.outcome}</small>
         </div>
       </div>
-      <div className="evidence-attendance-note">
-        Frequência: janela de 30 dias · Referência ilustrativa de atenção: abaixo de{" "}
-        {DEMO_MIN_FREQUENCY}%.
+
+      {/* Explicação dos Critérios (vw_explicacao_aluno) */}
+      <div className="pending-evidence">
+        <div className="evidence-section-heading mb-2">
+          <Scale size={16} />
+          <h3>Composição do score por critério</h3>
+        </div>
+        <ul>
+          {evidence.criteria.map((c) => (
+            <li key={c.code}>
+              <span>
+                <strong>{c.name}</strong> ({c.code}) · Nota {c.score}/100 × Peso{" "}
+                {(c.weight * 100).toFixed(0)}%
+              </span>
+              <small>
+                <strong>+{c.contribution.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} pts</strong>
+              </small>
+            </li>
+          ))}
+        </ul>
       </div>
-      {evidence.pending.length > 0 && (
-        <div className="pending-evidence">
-          <h3>Atividades que precisam de retomada</h3>
-          <ul>
-            {evidence.pending.map((item) => (
-              <li key={`${item.subject}-${item.activity}`}>
-                <span>
-                  <strong>{item.subject}</strong> · {item.activity}
-                </span>
-                <small>Prazo: {item.due}</small>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {evidence.validationNote && (
-        <div className="evidence-validation">
-          <CircleAlert size={16} />
-          <p>{evidence.validationNote}</p>
-        </div>
-      )}
+
       <div className="evidence-followup">
-        <span className="evidence-label">ENCAMINHAMENTO ATUAL</span>
+        <span className="evidence-label">ENCAMINHAMENTO E REGISTRO</span>
         <h3>{status}</h3>
-        <p>{evidence.contact.summary}</p>
+        <p>{evidence.lastContact.summary}</p>
         <p>
           <strong>Próximo passo sugerido:</strong> {evidence.nextStep}
         </p>
       </div>
+
       <div className="signal-disclaimer">
         <ShieldCheck size={14} />
-        As evidências explicam o alerta, não as causas das dificuldades. Confirme o contexto com o
-        estudante.
+        O score apoia a priorização da equipe e não substitui a escuta e o acompanhamento pedagógico.
       </div>
     </section>
   );

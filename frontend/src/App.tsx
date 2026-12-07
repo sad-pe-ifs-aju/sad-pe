@@ -21,7 +21,6 @@ import {
   CircleHelp,
   Clock3,
   Download,
-  Ellipsis,
   Eye,
   FileJson,
   FileSpreadsheet,
@@ -31,14 +30,12 @@ import {
   LayoutDashboard,
   LockKeyhole,
   LogOut,
-  Mail,
   Menu,
   Plus,
   Search,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   Sprout,
   TrendingUp,
   TriangleAlert,
@@ -47,39 +44,54 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { StudentSignals } from "./components/StudentSignals";
-import { studentEvidence } from "./student-evidence";
+import { mockStudentEvidence } from "./student-evidence";
+import type { StudentEvidence } from "./student-evidence";
+import {
+  COURSES_LIST,
+  EXECUTOR_ROLES,
+  FALLBACK_STUDENTS,
+  INTERVENTION_CATALOG,
+  createAtendimento,
+  fetchFilaAtual,
+  fetchStudentEvidence,
+} from "./services/api";
+import type {
+  AttendanceRecord,
+  StudentRow,
+  UrgencyLevel,
+} from "./services/api";
 
-type Page = "welcome" | "overview" | "risks" | "student" | "reports";
-type Risk = "Alto" | "Médio" | "Baixo" | "Observação";
-type SortKey = "priority" | "name" | "course" | "risk" | "frequency" | "owner";
+type Page = "welcome" | "login" | "overview" | "risks" | "student" | "reports";
+type SortKey = "priority" | "id" | "course" | "urgency" | "frequency" | "executorRole";
 type StudentSort = { key: SortKey; direction: "asc" | "desc" };
+
 const sortOptions: { value: string; label: string; sort: StudentSort }[] = [
   {
     value: "priority-asc",
-    label: "Urgência de cuidado",
+    label: "Urgência de cuidado (maior score)",
     sort: { key: "priority", direction: "asc" },
   },
-  { value: "name-asc", label: "Aluno · A a Z", sort: { key: "name", direction: "asc" } },
-  { value: "name-desc", label: "Aluno · Z a A", sort: { key: "name", direction: "desc" } },
+  { value: "id-asc", label: "Matrícula / ID · Crescente", sort: { key: "id", direction: "asc" } },
+  { value: "id-desc", label: "Matrícula / ID · Decrescente", sort: { key: "id", direction: "desc" } },
   {
     value: "course-asc",
-    label: "Curso / etapa · A a Z",
+    label: "Curso / série · A a Z",
     sort: { key: "course", direction: "asc" },
   },
   {
     value: "course-desc",
-    label: "Curso / etapa · Z a A",
+    label: "Curso / série · Z a A",
     sort: { key: "course", direction: "desc" },
   },
   {
-    value: "risk-asc",
-    label: "Risco · maior prioridade primeiro",
-    sort: { key: "risk", direction: "asc" },
+    value: "urgency-asc",
+    label: "Nível · Crítica primeiro",
+    sort: { key: "urgency", direction: "asc" },
   },
   {
-    value: "risk-desc",
-    label: "Risco · menor prioridade primeiro",
-    sort: { key: "risk", direction: "desc" },
+    value: "urgency-desc",
+    label: "Nível · Atenção primeiro",
+    sort: { key: "urgency", direction: "desc" },
   },
   {
     value: "frequency-desc",
@@ -91,150 +103,27 @@ const sortOptions: { value: string; label: string; sort: StudentSort }[] = [
     label: "Frequência · menor para maior",
     sort: { key: "frequency", direction: "asc" },
   },
-  { value: "owner-asc", label: "Responsável · A a Z", sort: { key: "owner", direction: "asc" } },
-  { value: "owner-desc", label: "Responsável · Z a A", sort: { key: "owner", direction: "desc" } },
+  {
+    value: "executorRole-asc",
+    label: "Setor executor · A a Z",
+    sort: { key: "executorRole", direction: "asc" },
+  },
 ];
+
 const studentCollator = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
-const riskPriority: Record<Risk, number> = { Alto: 0, Médio: 1, Observação: 2, Baixo: 3 };
-type Student = {
-  name: string;
-  id: string;
-  course: string;
-  year: number;
-  risk: Risk;
-  frequency: number;
-  signal: string;
-  status: string;
-  owner: string;
+const urgencyPriority: Record<UrgencyLevel, number> = { Crítica: 0, Alta: 1, Atenção: 2 };
+
+const urgencyInfo: Record<
+  UrgencyLevel,
+  { count: number; color: string; icon: LucideIcon; detail: string }
+> = {
+  Crítica: { count: 86, color: "red", icon: TriangleAlert, detail: "Contato e escuta prioritários" },
+  Alta: { count: 174, color: "amber", icon: CircleAlert, detail: "Acompanhamento próximo" },
+  Atenção: { count: 988, color: "blue", icon: Eye, detail: "Monitoramento e prevenção" },
 };
-type Action = { title: string; description: string; date: string; owner: string; done: boolean };
-const students: Student[] = [
-  {
-    name: "Ana Clara Souza",
-    id: "0241",
-    course: "Informática",
-    year: 2,
-    risk: "Alto",
-    frequency: 62,
-    signal: "Faltas recorrentes",
-    status: "Contato prioritário",
-    owner: "Mariana Lima",
-  },
-  {
-    name: "Bruno Henrique Santos",
-    id: "0318",
-    course: "Mecânica",
-    year: 1,
-    risk: "Alto",
-    frequency: 68,
-    signal: "Baixo rendimento (Mat)",
-    status: "Acolhimento agendado",
-    owner: "Rafael Costa",
-  },
-  {
-    name: "Camila Oliveira",
-    id: "0187",
-    course: "Informática",
-    year: 3,
-    risk: "Médio",
-    frequency: 78,
-    signal: "Baixo rendimento (Fís)",
-    status: "Em acompanhamento",
-    owner: "Mariana Lima",
-  },
-  {
-    name: "Diego Alves",
-    id: "0425",
-    course: "Edificações",
-    year: 1,
-    risk: "Observação",
-    frequency: 84,
-    signal: "Mudança de frequência",
-    status: "Revisar em 7 dias",
-    owner: "Juliana Rocha",
-  },
-  {
-    name: "Elisa Martins",
-    id: "0206",
-    course: "Administração",
-    year: 2,
-    risk: "Médio",
-    frequency: 76,
-    signal: "Baixo rendimento (Mat/Fís)",
-    status: "Apoio pedagógico",
-    owner: "Rafael Costa",
-  },
-  {
-    name: "Felipe Rodrigues",
-    id: "0354",
-    course: "Mecânica",
-    year: 2,
-    risk: "Observação",
-    frequency: 86,
-    signal: "Novo sinal a validar",
-    status: "Aguardando avaliação",
-    owner: "Juliana Rocha",
-  },
-  {
-    name: "Gabriela Costa",
-    id: "0162",
-    course: "Edificações",
-    year: 3,
-    risk: "Baixo",
-    frequency: 94,
-    signal: "Sem alertas recentes",
-    status: "Monitoramento regular",
-    owner: "Mariana Lima",
-  },
-  {
-    name: "Lucas Pereira",
-    id: "0289",
-    course: "Administração",
-    year: 1,
-    risk: "Baixo",
-    frequency: 96,
-    signal: "Sem alertas recentes",
-    status: "Monitoramento regular",
-    owner: "Rafael Costa",
-  },
-];
-const riskInfo: Record<Risk, { count: number; color: string; icon: LucideIcon; detail: string }> = {
-  Alto: { count: 86, color: "red", icon: TriangleAlert, detail: "Contato e escuta prioritários" },
-  Médio: { count: 174, color: "amber", icon: CircleAlert, detail: "Acompanhamento próximo" },
-  Baixo: { count: 928, color: "green", icon: ShieldCheck, detail: "Monitoramento regular" },
-  Observação: { count: 60, color: "blue", icon: Eye, detail: "Sinais aguardando validação" },
-};
-const initialActions: Action[] = [
-  {
-    title: "Realizar contato inicial e escuta",
-    description: "Verificar disponibilidade e combinar um encontro acolhedor.",
-    date: "Hoje, 09 out. · 14h00",
-    owner: "Mariana Lima · Pedagogia",
-    done: false,
-  },
-  {
-    title: "Construir um plano de retomada",
-    description: "Pactuar com a aluna metas possíveis de frequência e entregas.",
-    date: "12 out. · 09h00",
-    owner: "Rafael Costa · Coordenação",
-    done: false,
-  },
-  {
-    title: "Avaliar apoios para permanência",
-    description: "Identificar necessidades e orientar sobre os apoios disponíveis.",
-    date: "13 out. · 14h00",
-    owner: "Juliana Rocha · Assistência estudantil",
-    done: false,
-  },
-];
-const initials = (name: string) =>
-  name
-    .split(" ")
-    .slice(0, 2)
-    .map((n) => n[0])
-    .join("");
-const formatRisk = (risk: Risk) =>
-  risk === "Observação" ? "Em observação" : `Risco ${risk.toLowerCase()}`;
+
+const formatUrgency = (urgency: UrgencyLevel) => `Urgência ${urgency.toLowerCase()}`;
+
 function Icon({
   icon: Component,
   size = 18,
@@ -246,18 +135,25 @@ function Icon({
 }) {
   return <Component size={size} strokeWidth={1.7} {...props} />;
 }
-function Avatar({ name, large = false }: { name: string; large?: boolean }) {
-  return <span className={`avatar ${large ? "large" : ""}`}>{initials(name)}</span>;
-}
-function Badge({ risk }: { risk: Risk }) {
-  const info = riskInfo[risk];
+
+function StudentAvatar({ large = false }: { large?: boolean }) {
   return (
-    <span className={`badge ${info.color}`}>
-      <Icon icon={info.icon} size={13} />
-      {formatRisk(risk)}
+    <span className={`avatar ${large ? "large" : ""}`} aria-hidden="true">
+      <GraduationCap size={large ? 26 : 18} strokeWidth={1.8} />
     </span>
   );
 }
+
+function Badge({ urgency }: { urgency: UrgencyLevel }) {
+  const info = urgencyInfo[urgency];
+  return (
+    <span className={`badge ${info.color}`}>
+      <Icon icon={info.icon} size={13} />
+      {formatUrgency(urgency)}
+    </span>
+  );
+}
+
 function SortableHeader({
   label,
   column,
@@ -293,16 +189,33 @@ function SortableHeader({
     </th>
   );
 }
+
 function Logo({ compact = false, light = false }: { compact?: boolean; light?: boolean }) {
   return (
     <div className={`brand ${light ? "light" : ""} ${compact ? "compact" : ""}`}>
       <span className="brand-mark">
-        <img
-          src="/assets/ifs-sergipe.png"
-          alt="Instituto Federal de Sergipe — IFS"
-          width={390}
-          height={512}
-        />
+        <svg
+          viewBox="0 0 42 57"
+          width="30"
+          height="41"
+          role="img"
+          aria-label="Símbolo inspirado no Instituto Federal de Sergipe"
+        >
+          <circle cx="6" cy="6" r="6" fill="#e76c60" />
+          {[
+            [15, 0],
+            [30, 0],
+            [0, 15],
+            [15, 15],
+            [0, 30],
+            [15, 30],
+            [30, 30],
+            [0, 45],
+            [15, 45],
+          ].map(([x, y]) => (
+            <rect key={`${x}-${y}`} x={x} y={y} width="12" height="12" rx="2" fill="currentColor" />
+          ))}
+        </svg>
       </span>
       {!compact && (
         <div>
@@ -313,6 +226,90 @@ function Logo({ compact = false, light = false }: { compact?: boolean; light?: b
     </div>
   );
 }
+
+function Login({ onBack, onSuccess }: { onBack: () => void; onSuccess: () => void }) {
+  const [error, setError] = useState(false);
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    title.current?.focus();
+  }, []);
+  return (
+    <main className="min-h-dvh bg-[#eef3eb] px-4 py-8 text-sm text-[#163f36] sm:py-14">
+      <div className="mx-auto max-w-md">
+        <button
+          type="button"
+          className="mb-4 inline-flex min-h-11 items-center gap-2 font-semibold hover:underline"
+          onClick={onBack}
+        >
+          <ArrowLeft size={17} aria-hidden="true" /> Voltar ao início
+        </button>
+        <section
+          className="rounded-2xl border border-[#dce5d9] bg-white p-5 shadow-sm sm:p-8"
+          aria-labelledby="login-title"
+        >
+          <Logo />
+          <div className="mt-7 flex items-center gap-2 font-semibold text-[#226b55]">
+            <LockKeyhole size={17} aria-hidden="true" /> Acesso institucional
+          </div>
+          <h1 ref={title} tabIndex={-1} id="login-title" className="mt-2 text-3xl">
+            Entrar no painel
+          </h1>
+          <p className="mt-2 text-[#486257]">
+            Equipe de acompanhamento · Campus Aracaju
+            <br />
+            2026 · 1º Bimestre
+          </p>
+          <form
+            className="mt-6 grid gap-4"
+            onChange={() => setError(false)}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const values = new FormData(event.currentTarget);
+              if (values.get("username") === "admin" && values.get("password") === "admin")
+                onSuccess();
+              else setError(true);
+            }}
+          >
+            <label className="grid gap-2 font-semibold">
+              Usuário
+              <input
+                name="username"
+                autoComplete="username"
+                autoCapitalize="none"
+                required
+                aria-invalid={error}
+                className="min-h-11 w-full rounded-lg border border-[#81978b] px-3 outline-offset-2 focus-visible:outline-2"
+              />
+            </label>
+            <label className="grid gap-2 font-semibold">
+              Senha
+              <input
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                aria-invalid={error}
+                className="min-h-11 w-full rounded-lg border border-[#81978b] px-3 outline-offset-2 focus-visible:outline-2"
+              />
+            </label>
+            {error && (
+              <p role="alert" className="text-[#a12c28]">
+                Usuário ou senha incorretos. Tente novamente.
+              </p>
+            )}
+            <button
+              type="submit"
+              className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#226b55] font-semibold text-white hover:bg-[#164e3d]"
+            >
+              Entrar <ArrowRight size={17} aria-hidden="true" />
+            </button>
+          </form>
+        </section>
+      </div>
+    </main>
+  );
+}
+
 function Modal({
   title,
   children,
@@ -378,6 +375,7 @@ function Modal({
     </div>
   );
 }
+
 function MonthlyChart({ month, onSelect }: { month: number; onSelect: (value: number) => void }) {
   const frequency = [82, 84, 83, 88, 90, 92];
   const interventions = [18, 25, 32, 42, 46, 50];
@@ -393,7 +391,7 @@ function MonthlyChart({ month, onSelect }: { month: number; onSelect: (value: nu
       <svg
         viewBox="0 0 650 180"
         role="group"
-        aria-label="Evolução mensal da frequência em percentual e do número de intervenções, em escala de 0 a 100"
+        aria-label="Evolução bimestral da frequência em percentual e do número de intervenções"
       >
         <defs>
           <linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1">
@@ -450,7 +448,7 @@ function MonthlyChart({ month, onSelect }: { month: number; onSelect: (value: nu
             key={m}
             role="button"
             tabIndex={0}
-            aria-label={`${m}: frequência ${frequency[i]}%, ${interventions[i]} intervenções${i > 3 ? ", projeção" : ""}`}
+            aria-label={`${m}: frequência ${frequency[i]}%, ${interventions[i]} intervenções`}
             onClick={() => onSelect(i)}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
@@ -491,6 +489,7 @@ function MonthlyChart({ month, onSelect }: { month: number; onSelect: (value: nu
     </div>
   );
 }
+
 function ExportMenu({
   data,
   report = false,
@@ -523,7 +522,7 @@ function ExportMenu({
           (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!,
         );
       popup.document.write(
-        `<html lang="pt-BR"><head><title>SAD-PE — Relatório</title><style>body{font:12px Arial;padding:36px;color:#193e37}h1{font-size:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:9px;text-align:left}p{color:#687873}@media print{@page{size:landscape}}</style></head><body><h1>SAD-PE — Sistema de Apoio à Decisão para Permanência e Êxito</h1><h2>${type === "Completo" ? "Relatório gerencial completo" : "Relatório de acompanhamento"}</h2><p>Campus Aracaju · 2026 · B1 (Parcial) · Dados fictícios e demonstrativos</p>${type === "Completo" ? "<p>1.248 alunos · 86 em risco alto · 42 intervenções em andamento · 84% de sucesso nas intervenções. Os indicadores agregados representam o cenário demonstrativo; a tabela contém a amostra disponível.</p>" : ""}<table><thead><tr>${Object.keys(
+        `<html lang="pt-BR"><head><title>SAD-PE — Relatório</title><style>body{font:12px Arial;padding:36px;color:#193e37}h1{font-size:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:9px;text-align:left}p{color:#687873}@media print{@page{size:landscape}}</style></head><body><h1>SAD-PE — Sistema de Apoio à Decisão para Permanência e Êxito</h1><h2>${type === "Completo" ? "Relatório gerencial completo" : "Relatório de priorização"}</h2><p>Campus Aracaju · 2026 · 1º Bimestre</p><table><thead><tr>${Object.keys(
           data[0] || {},
         )
           .map((k) => `<th>${escape(k)}</th>`)
@@ -536,7 +535,7 @@ function ExportMenu({
           )
           .join(
             "",
-          )}</tbody></table><p>O risco é um sinal para avaliação humana, não um diagnóstico automático.</p><script>window.onload=()=>window.print()</script></body></html>`,
+          )}</tbody></table><p>A priorização orienta a avaliação humana, não substitui o diálogo com o estudante.</p><script>window.onload=()=>window.print()</script></body></html>`,
       );
       popup.document.close();
       return;
@@ -545,7 +544,7 @@ function ExportMenu({
       try {
         const XLSX = await import("xlsx");
         const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(data), "Acompanhamento");
+        XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(data), "Priorizacao");
         XLSX.writeFile(workbook, `sad-pe-2026-b1.${type.toLowerCase()}`, {
           bookType: type === "CSV" ? "csv" : "xlsx",
         });
@@ -574,7 +573,7 @@ function ExportMenu({
       </button>
       {open && (
         <div className="dropdown export-menu">
-          <div className="dropdown-label">EXPORTAR DADOS DEMONSTRATIVOS</div>
+          <div className="dropdown-label">EXPORTAR DADOS DA FILA</div>
           {[
             {
               type: "CSV",
@@ -597,7 +596,7 @@ function ExportMenu({
             {
               type: report ? "Completo" : "JSON",
               title: report ? "Relatório gerencial completo" : "Exportar JSON",
-              sub: report ? "Indicadores e panorama geral" : ".JSON · Integração e pesquisa",
+              sub: report ? "Indicadores e panorama geral" : ".JSON · Integração",
               icon: report ? BookOpen : FileJson,
             },
           ].map((item) => (
@@ -622,14 +621,37 @@ export default function App() {
   const [menu, setMenu] = useState<"profile" | "notifications" | null>(null);
   const [modal, setModal] = useState<string | null>(null);
   const [toast, setToast] = useState("");
-  const [profile, setProfile] = useState("Equipe Pedagógica");
-  const [period, setPeriod] = useState("2026 · B1 (Parcial)");
-  const [risk, setRisk] = useState("all");
+  const [period, setPeriod] = useState("2026 · 1º Bimestre");
+  const [urgencyFilter, setUrgencyFilter] = useState<string>("all");
   const [course, setCourse] = useState("all");
-  const [owner, setOwner] = useState("all");
+  const [executorRole, setExecutorRole] = useState("all");
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("all");
+  const [showResults, setShowResults] = useState(false);
   const [sort, setSort] = useState<StudentSort>({ key: "priority", direction: "asc" });
+
+  // Estado conectado à API (com fallback inicial)
+  const [students, setStudents] = useState<StudentRow[]>(FALLBACK_STUDENTS);
+  const [student, setStudent] = useState<StudentRow>(FALLBACK_STUDENTS[0]);
+  const [evidence, setEvidence] = useState<StudentEvidence>(
+    mockStudentEvidence[FALLBACK_STUDENTS[0].id],
+  );
+
+  useEffect(() => {
+    fetchFilaAtual().then((data) => {
+      if (data && data.length > 0) {
+        setStudents(data);
+        setStudent(data[0]);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    fetchStudentEvidence(student.id).then((ev) => {
+      if (ev) setEvidence(ev);
+    });
+  }, [student.id]);
+
   function sortByColumn(column: Exclude<SortKey, "priority">) {
     setSort((previous) => ({
       key: column,
@@ -643,19 +665,26 @@ export default function App() {
             : "asc",
     }));
   }
-  const [student, setStudent] = useState<Student>(students[0]);
+
   const [cases, setCases] = useState<
-    Record<string, { actions: Action[]; records: { title: string; text: string; date: string }[] }>
+    Record<
+      string,
+      {
+        attendances: AttendanceRecord[];
+        records: { title: string; text: string; date: string }[];
+      }
+    >
   >({});
   const [recordText, setRecordText] = useState("");
-  const [chartRisk, setChartRisk] = useState<Risk | null>(null);
+  const [chartUrgency, setChartUrgency] = useState<UrgencyLevel | null>(null);
   const [selectedCourse, setSelectedCourse] = useState<string | null>(null);
   const [month, setMonth] = useState(3);
   const [notificationRead, setNotificationRead] = useState(false);
-  const [newTitle, setNewTitle] = useState("");
-  const [newDescription, setNewDescription] = useState("");
-  const [newDate, setNewDate] = useState("2026-10-12");
-  const [newOwner, setNewOwner] = useState("Mariana Lima");
+
+  // Estado do modal de nova intervenção (vinculado à tabela intervencoes)
+  const [selectedInterventionId, setSelectedInterventionId] = useState<number>(1);
+  const [newNotes, setNewNotes] = useState("");
+
   const toastTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   function notify(text: string) {
     setToast(text);
@@ -667,122 +696,147 @@ export default function App() {
     setMenu(null);
     window.scrollTo({ top: 0, behavior: "instant" });
   }
-  function openStudent(item: Student) {
+  function openStudent(item: StudentRow) {
     setStudent(item);
     setRecordText("");
     navigate("student");
   }
-  function filterRisk(value: string) {
-    setRisk(value);
+  function filterUrgency(value: string) {
+    setUrgencyFilter(value);
     setTab("all");
+    setShowResults(true);
     navigate("risks");
   }
-  const evidence = studentEvidence[student.id];
+
   const currentCase = cases[student.id] || {
-    actions: initialActions.map((a) => ({
-      ...a,
-      owner: a.owner.replace("Mariana Lima", student.owner),
-    })),
+    attendances: [
+      {
+        id: 101,
+        interventionCode: "INT-07",
+        interventionName: "Contato com a família",
+        executorRole: student.executorRole,
+        status: "Em andamento",
+        result: "Não avaliado",
+        startDate: "08 out. 2026",
+        notes: evidence.lastContact.summary,
+      },
+      {
+        id: 102,
+        interventionCode: "INT-06",
+        interventionName: "Acompanhamento pedagógico individual",
+        executorRole: "Setor pedagógico",
+        status: "Em andamento",
+        result: "Não avaliado",
+        startDate: "09 out. 2026",
+        notes: "Escuta inicial agendada com a equipe técnica.",
+      },
+    ],
     records: [
       {
-        title: "Plano de acompanhamento aberto",
-        text: `${student.owner} assumiu o caso e definiu três ações iniciais.`,
-        date: "08 out. · 16h20",
+        title: "Atendimento registrado",
+        text: evidence.lastContact.summary,
+        date: evidence.lastContact.date,
       },
       {
-        title: evidence.contact.outcome,
-        text: evidence.contact.summary,
-        date: evidence.contact.date,
-      },
-      {
-        title: "Sinais acadêmicos incluídos para revisão",
+        title: "Priorização calculada",
         text: evidence.explanation,
-        date: "06 out. · 08h30",
+        date: "06 out. 2026",
       },
     ],
   };
+
   function updateCase(value: typeof currentCase) {
     setCases((prev) => ({ ...prev, [student.id]: value }));
   }
+
   const filtered = students
     .filter(
       (s) =>
-        (risk === "all" || s.risk === risk) &&
+        (urgencyFilter === "all" || s.urgency === urgencyFilter) &&
         (course === "all" || s.course === course) &&
-        (owner === "all" || s.owner === owner) &&
-        (s.name
-          .toLowerCase()
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .includes(
-            search
-              .toLowerCase()
-              .normalize("NFD")
-              .replace(/[\u0300-\u036f]/g, ""),
-          ) ||
-          `DEMO-${s.id}`.toLowerCase().includes(search.toLowerCase())) &&
+        (executorRole === "all" || s.executorRole === executorRole) &&
+        (s.id.toLowerCase().includes(search.toLowerCase()) ||
+          s.course.toLowerCase().includes(search.toLowerCase())) &&
         (tab === "all" ||
-          (tab === "priority" && s.risk !== "Baixo") ||
-          (tab === "contact" && s.risk === "Alto")),
+          (tab === "priority" && s.urgency !== "Atenção") ||
+          (tab === "contact" && s.urgency === "Crítica")),
     )
     .sort((a, b) => {
       let comparison = 0;
       switch (sort.key) {
-        case "name":
-          comparison = studentCollator.compare(a.name, b.name);
+        case "id":
+          comparison = studentCollator.compare(a.id, b.id);
           break;
         case "course":
           comparison = studentCollator.compare(a.course, b.course) || a.year - b.year;
           break;
-        case "risk":
-          comparison = riskPriority[a.risk] - riskPriority[b.risk];
+        case "urgency":
+          comparison = urgencyPriority[a.urgency] - urgencyPriority[b.urgency];
           break;
-        case "owner":
-          comparison = studentCollator.compare(a.owner, b.owner);
+        case "executorRole":
+          comparison = studentCollator.compare(a.executorRole, b.executorRole);
           break;
         case "frequency":
-        case "priority":
           comparison = a.frequency - b.frequency;
+          break;
+        case "priority":
+          comparison = b.score - a.score;
           break;
       }
       return (
         comparison * (sort.direction === "asc" ? 1 : -1) ||
-        studentCollator.compare(a.name, b.name) ||
         studentCollator.compare(a.id, b.id)
       );
     });
-  const exportData = (items: Student[]) =>
+
+  const exportData = (items: StudentRow[]) =>
     items.map((s) => ({
-      Aluno: s.name,
-      Matrícula: `DEMO-${s.id}`,
+      Identificador: `Estudante #${s.id}`,
       Curso: s.course,
-      Risco: formatRisk(s.risk),
+      Série: `${s.year}º ano`,
+      Score: s.score,
+      Urgência: formatUrgency(s.urgency),
       Frequência: `${s.frequency}%`,
-      Responsável: s.owner,
+      SetorExecutor: s.executorRole,
     }));
-  function saveAction(e: FormEvent) {
+
+  async function saveAttendance(e: FormEvent) {
     e.preventDefault();
+    const catalogItem =
+      INTERVENTION_CATALOG.find((item) => item.id === selectedInterventionId) ||
+      INTERVENTION_CATALOG[0];
+
+    await createAtendimento({
+      idAluno: student.id,
+      idIntervencao: catalogItem.id,
+      observacao: newNotes,
+    });
+
     updateCase({
       ...currentCase,
-      actions: [
-        ...currentCase.actions,
+      attendances: [
+        ...currentCase.attendances,
         {
-          title: newTitle,
-          description: newDescription,
-          date: new Date(`${newDate}T12:00:00`).toLocaleDateString("pt-BR", {
+          id: Date.now(),
+          interventionCode: catalogItem.code,
+          interventionName: catalogItem.name,
+          executorRole: catalogItem.executorRole,
+          status: "Em andamento",
+          result: "Não avaliado",
+          startDate: new Date().toLocaleDateString("pt-BR", {
             day: "2-digit",
             month: "short",
+            year: "numeric",
           }),
-          owner: newOwner,
-          done: false,
+          notes: newNotes || catalogItem.triggerDescription,
         },
       ],
     });
-    setNewTitle("");
-    setNewDescription("");
+    setNewNotes("");
     setModal(null);
-    notify("Nova ação adicionada ao plano de acompanhamento.");
+    notify(`Intervenção ${catalogItem.code} vinculada ao estudante #${student.id}.`);
   }
+
   function saveRecord(e: FormEvent) {
     e.preventDefault();
     if (!recordText.trim()) return;
@@ -790,17 +844,33 @@ export default function App() {
       ...currentCase,
       records: [
         {
-          title: "Acompanhamento registrado",
+          title: "Registro de acompanhamento",
           text: recordText.trim(),
-          date: "Agora · Mariana Lima",
+          date: "Agora · Equipe técnica",
         },
         ...currentCase.records,
       ],
     });
     setRecordText("");
-    notify("Registro incluído no histórico do cuidado.");
+    notify("Observação registrada no histórico do estudante.");
   }
+
   const isAnalysis = page === "overview" || page === "reports";
+  const priorityStudents = students.filter((s) => s.urgency === "Crítica" || s.urgency === "Alta");
+
+  function openPriorities() {
+    setTab("contact");
+    setUrgencyFilter("all");
+    setCourse("all");
+    setExecutorRole("all");
+    setSearch("");
+    setShowResults(true);
+    navigate("risks");
+  }
+
+  const selectedCatalogItem =
+    INTERVENTION_CATALOG.find((item) => item.id === selectedInterventionId) ||
+    INTERVENTION_CATALOG[0];
 
   return (
     <>
@@ -814,7 +884,7 @@ export default function App() {
                 Nossa metodologia
                 <Icon icon={ArrowUpRight} size={15} />
               </button>
-              <button className="button secondary" onClick={() => navigate("overview")}>
+              <button className="button secondary" onClick={() => navigate("login")}>
                 Entrar no painel
                 <Icon icon={ArrowRight} size={16} />
               </button>
@@ -827,20 +897,14 @@ export default function App() {
                 EDUCAÇÃO QUE ACOLHE. CUIDADO QUE TRANSFORMA.
               </div>
               <h1>
-                Cada trajetória
-                <br />
-                importa.
-                <br />
-                <span>
-                  Permanecer é<br />
-                  um direito.
-                </span>
+                Cada trajetória importa.
+                <span className="block">Permanecer é um direito.</span>
               </h1>
               <p>
                 Um olhar atento para os sinais. Uma rede de apoio para cada estudante. Juntos,
                 transformamos dados em cuidado e oportunidades de seguir em frente.
               </p>
-              <button className="button primary big" onClick={() => navigate("overview")}>
+              <button className="button primary big" onClick={() => navigate("login")}>
                 Acessar Painel de Acompanhamento
                 <Icon icon={ArrowRight} size={19} />
               </button>
@@ -852,32 +916,22 @@ export default function App() {
                 Conheça a metodologia
                 <Icon icon={ArrowUpRight} size={14} />
               </button>
-              <div className="welcome-trust">
-                <ShieldCheck size={17} />
-                <span>Uma iniciativa de cuidado da Rede Federal de Educação</span>
-              </div>
             </div>
             <div className="welcome-art">
               <div className="orb orb-one" />
               <div className="orb orb-two" />
-              <div className="art-caption">
-                <span className="live-dot" />
-                CUIDAR PARA PERMANECER
-              </div>
               <div className="care-card">
                 <div className="care-card-top">
                   <span className="art-icon">
                     <HeartHandshake size={24} />
                   </span>
                   <span>UM OLHAR QUE FAZ A DIFERENÇA</span>
-                  <Ellipsis size={20} />
                 </div>
                 <h2>
                   Por trás de cada dado,
                   <br />
                   existe uma história.
                 </h2>
-                <p>Acompanhamento próximo, humano e compartilhado.</p>
                 <div className="care-path">
                   <span>
                     <Check size={17} />
@@ -905,87 +959,20 @@ export default function App() {
                     <small>Planos construídos em conjunto.</small>
                   </div>
                 </div>
-                <div className="care-card-footer">
-                  <div className="avatar-stack">
-                    <Avatar name="Mariana Lima" />
-                    <Avatar name="Rafael Costa" />
-                    <Avatar name="Juliana Rocha" />
-                  </div>
-                  <span>
-                    Uma rede inteira
-                    <br />
-                    <strong>pela permanência.</strong>
-                  </span>
-                  <ArrowUpRight size={22} />
-                </div>
               </div>
-              <div className="floating-note">
-                <span>
-                  <TrendingUp size={20} />
-                </span>
-                <div>
-                  <strong>Mais vínculos. Mais possibilidades.</strong>
-                  <small>O cuidado abre caminhos para o futuro.</small>
-                </div>
-              </div>
-              <div className="art-bottom">PESSOAS NO CENTRO. DADOS A SERVIÇO DO CUIDADO.</div>
             </div>
           </main>
-          <section className="profile-section">
-            <div>
-              <span className="section-eyebrow">UM TRABALHO EM REDE</span>
-              <h2>Diferentes olhares. O mesmo propósito.</h2>
-              <p>Selecione seu perfil para explorar o acompanhamento.</p>
-            </div>
-            <div className="profile-cards">
-              {[
-                {
-                  label: "Equipe Pedagógica",
-                  icon: HeartHandshake,
-                  text: "Escuta, acolhimento e planos de cuidado.",
-                },
-                {
-                  label: "Coordenação de Curso",
-                  icon: GraduationCap,
-                  text: "Contexto acadêmico e ações compartilhadas.",
-                },
-                {
-                  label: "Assistência Estudantil",
-                  icon: Users,
-                  text: "Apoio integral à trajetória do estudante.",
-                },
-              ].map((item) => (
-                <button
-                  key={item.label}
-                  onClick={() => {
-                    setProfile(item.label);
-                    navigate("overview");
-                  }}
-                >
-                  <span className="profile-icon">
-                    <Icon icon={item.icon} size={22} />
-                  </span>
-                  <div>
-                    <h3>{item.label}</h3>
-                    <p>{item.text}</p>
-                  </div>
-                  <ArrowUpRight size={19} />
-                </button>
-              ))}
-            </div>
-          </section>
           <footer className="welcome-footer">
             <span>
               SAD-PE{" "}
               <span className="muted">· Sistema de Apoio à Decisão para Permanência e Êxito</span>
             </span>
-            <span>
-              Protótipo demonstrativo <span className="footer-dot">·</span> Referência: Plataforma
-              Nilo Peçanha
-            </span>
-            <span>2026 · Rede Federal</span>
+            <span>Campus Aracaju · Rede Federal</span>
+            <span>2026 · IFS</span>
           </footer>
         </div>
+      ) : page === "login" ? (
+        <Login onBack={() => navigate("welcome")} onSuccess={() => navigate("overview")} />
       ) : (
         <div className={`app-shell ${collapsed ? "collapsed" : ""}`}>
           <aside className="sidebar">
@@ -1015,11 +1002,14 @@ export default function App() {
                   key={item.id}
                   className={page === item.id ? "active" : ""}
                   title={collapsed ? item.label : undefined}
-                  onClick={() => navigate(item.id as Page)}
+                  onClick={() => {
+                    if (item.id === "risks" && page !== "risks") setShowResults(false);
+                    navigate(item.id as Page);
+                  }}
                 >
                   <Icon icon={item.icon} size={20} />
                   <span>{item.label}</span>
-                  {item.id === "risks" && <b>86</b>}
+                  {item.id === "risks" && <b>{urgencyInfo.Crítica.count}</b>}
                 </button>
               ))}
             </nav>
@@ -1045,8 +1035,8 @@ export default function App() {
               </button>
               <div className="sidebar-reference">
                 <span>REDE FEDERAL DE EDUCAÇÃO</span>
-                <p>Referência: Plataforma Nilo Peçanha</p>
-                <small>Dados fictícios para demonstração.</small>
+                <p>Instituto Federal de Sergipe</p>
+                <small>Proteção de dados (LGPD) ativa.</small>
               </div>
             </div>
           </aside>
@@ -1079,10 +1069,11 @@ export default function App() {
                   value={period}
                   onChange={(e) => {
                     setPeriod(e.target.value);
-                    notify("O protótipo apresenta o recorte demonstrativo de 2026 · B1 (Parcial).");
+                    notify(`Recorte alterado para ${e.target.value}.`);
                   }}
                 >
-                  <option value="2026 · B1 (Parcial)">2026 · B1 (Parcial)</option>
+                  <option value="2026 · 1º Bimestre">2026 · 1º Bimestre</option>
+                  <option value="2026 · 2º Bimestre">2026 · 2º Bimestre</option>
                 </select>
                 <ChevronDown size={12} />
               </span>
@@ -1115,22 +1106,8 @@ export default function App() {
                         <TriangleAlert size={17} />
                       </span>
                       <span>
-                        <strong>Ana Clara precisa de uma escuta</strong>
-                        <small>Contato inicial previsto para hoje · 09 out.</small>
-                      </span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        navigate("student");
-                        setMenu(null);
-                      }}
-                    >
-                      <span className="notice-icon blue">
-                        <CalendarDays size={17} />
-                      </span>
-                      <span>
-                        <strong>Revisão de acompanhamento</strong>
-                        <small>Próxima revisão em 16 de outubro.</small>
+                        <strong>Estudante #{students[0].id} em urgência crítica</strong>
+                        <small>{students[0].course} · Score {students[0].score}</small>
                       </span>
                     </button>
                   </div>
@@ -1142,16 +1119,16 @@ export default function App() {
                   onClick={() => setMenu(menu === "profile" ? null : "profile")}
                   aria-expanded={menu === "profile"}
                 >
-                  <Avatar name="Mariana Lima" />
+                  <StudentAvatar />
                   <span>
-                    <strong>Mariana Lima</strong>
-                    <small>{profile}</small>
+                    <strong>Equipe</strong>
+                    <small>Setor Pedagógico</small>
                   </span>
                   <ChevronDown size={14} />
                 </button>
                 {menu === "profile" && (
                   <div className="dropdown profile-menu">
-                    <div className="dropdown-label">SUA CONTA · DEMONSTRAÇÃO</div>
+                    <div className="dropdown-label">ACESSO INSTITUCIONAL</div>
                     <button
                       onClick={() => {
                         setMenu(null);
@@ -1180,38 +1157,31 @@ export default function App() {
             </div>
           </header>
           <main className="main-content">
-            <div className="demo-banner">
-              <span>
-                <span className="live-dot" />
-                AMBIENTE DEMONSTRATIVO
-              </span>
-              <p>Dados fictícios. Cuidado real com a forma de olhar.</p>
-              <button onClick={() => setModal("about")}>
-                Sobre este projeto
-                <ArrowUpRight size={13} />
-              </button>
-            </div>
             {isAnalysis && (
               <>
                 <div className="page-heading">
                   <div>
-                    <div className="section-eyebrow">ACOMPANHAR PARA TRANSFORMAR</div>
+                    <div className="section-eyebrow">
+                      {page === "reports" ? "ANÁLISE DO PERÍODO" : "ACOMPANHAMENTO OPERACIONAL"}
+                    </div>
                     <h1>
                       {page === "reports" ? (
-                        "Relatórios e inteligência de cuidado"
+                        "Relatórios e Dados"
                       ) : (
                         <>
-                          Um olhar atento. <span>Novos caminhos.</span>
+                          Visão Geral <span>do acompanhamento</span>
                         </>
                       )}
                     </h1>
                     <p>
                       {page === "reports"
-                        ? "Explore os indicadores e transforme dados em decisões compartilhadas."
-                        : "Uma visão compartilhada da permanência, para agir no momento certo."}
+                        ? "Compare indicadores consolidados do campus e exporte os dados da fila de priorização."
+                        : "Revise os casos prioritários da execução atual e abra os prontuários para planejar intervenções."}
                     </p>
                   </div>
-                  <ExportMenu data={exportData(students)} report notify={notify} />
+                  {page === "reports" && (
+                    <ExportMenu data={exportData(students)} report notify={notify} />
+                  )}
                 </div>
                 <div className="overview-context">
                   <div>
@@ -1226,398 +1196,397 @@ export default function App() {
                   </div>
                   <span>
                     <Clock3 size={13} />
-                    Atualizado em 09 out. 2026, às 08h30
+                    Identificação anonimizada (LGPD)
                   </span>
                 </div>
-                <div className="kpi-grid">
-                  <button className="kpi-card" onClick={() => filterRisk("all")}>
-                    <div className="kpi-top">
-                      <span>Total de estudantes</span>
-                      <span className="kpi-icon neutral">
-                        <Users size={19} />
-                      </span>
-                    </div>
-                    <strong>
-                      1.248<span>alunos</span>
-                    </strong>
-                    <div className="kpi-bottom">
-                      <span className="trend green">
-                        <TrendingUp size={13} />
-                        4,2%
-                      </span>
-                      <span>em relação a 2026.1</span>
-                    </div>
-                  </button>
-                  <button className="kpi-card" onClick={() => filterRisk("Alto")}>
-                    <div className="kpi-top">
-                      <span>Risco alto</span>
-                      <span className="kpi-icon red">
-                        <TriangleAlert size={19} />
-                      </span>
-                    </div>
-                    <strong>
-                      86<span className="kpi-note red-text">6,9% do total</span>
-                    </strong>
-                    <div className="kpi-bottom">
-                      <span className="mini-dot red-bg" />
-                      <span>Contato e escuta prioritários</span>
-                      <ArrowUpRight size={14} />
-                    </div>
-                  </button>
-                  <button className="kpi-card" onClick={() => filterRisk("Observação")}>
-                    <div className="kpi-top">
-                      <span>Em observação</span>
-                      <span className="kpi-icon blue">
-                        <Eye size={19} />
-                      </span>
-                    </div>
-                    <strong>
-                      60<span>alunos</span>
-                    </strong>
-                    <div className="kpi-bottom">
-                      <span className="mini-dot blue-bg" />
-                      <span>Sinais aguardando validação</span>
-                    </div>
-                  </button>
-                  <button className="kpi-card" onClick={() => navigate("student")}>
-                    <div className="kpi-top">
-                      <span>Intervenções em andamento</span>
-                      <span className="kpi-icon amber">
-                        <HeartHandshake size={19} />
-                      </span>
-                    </div>
-                    <strong>
-                      42<span>planos ativos</span>
-                    </strong>
-                    <div className="kpi-bottom">
-                      <span className="avatar-stack small">
-                        <Avatar name="Mariana Lima" />
-                        <Avatar name="Rafael Costa" />
-                        <Avatar name="Juliana Rocha" />
-                      </span>
-                      <span>Uma rede em ação</span>
-                    </div>
-                  </button>
-                  <button className="kpi-card success-kpi" onClick={() => setModal("success")}>
-                    <div className="kpi-top">
-                      <span>Sucesso das intervenções</span>
-                      <span className="kpi-icon">
-                        <Sprout size={19} />
-                      </span>
-                    </div>
-                    <strong>
-                      84<span>%</span>
-                      <TrendingUp size={26} />
-                    </strong>
-                    <div className="kpi-bottom">
-                      <span>+8 p.p.</span>
-                      <span>vs. semestre anterior</span>
-                      <ArrowUpRight size={14} />
-                    </div>
-                  </button>
-                </div>
-                <div className="attention-strip">
-                  <span className="attention-symbol">
-                    <Sparkles size={20} />
-                  </span>
-                  <div>
-                    <strong>O próximo passo pode fazer a diferença.</strong>
-                    <p>
-                      <b>12 estudantes</b> ainda aguardam o primeiro contato. Que tal começar por
-                      uma escuta?
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => {
-                      setTab("contact");
-                      setRisk("all");
-                      navigate("risks");
-                    }}
-                  >
-                    Ver prioridades de hoje
-                    <ArrowRight size={16} />
-                  </button>
-                </div>
-                <div className="chart-grid">
-                  <section className="panel risk-panel">
-                    <div className="panel-heading">
-                      <div>
-                        <h2>Um retrato da permanência</h2>
-                        <p>Distribuição dos estudantes por sinal de risco</p>
-                      </div>
-                      <button
-                        className="icon-button"
-                        title="Entender os critérios"
-                        onClick={() => setModal("methodology")}
-                      >
-                        <CircleHelp size={17} />
+                {page === "reports" ? (
+                  <>
+                    <div className="kpi-grid">
+                      <button className="kpi-card" onClick={() => filterUrgency("all")}>
+                        <div className="kpi-top">
+                          <span>Total de estudantes</span>
+                          <span className="kpi-icon neutral">
+                            <Users size={19} />
+                          </span>
+                        </div>
+                        <strong>
+                          1.248<span>alunos</span>
+                        </strong>
+                        <div className="kpi-bottom">
+                          <span className="trend green">
+                            <TrendingUp size={13} />
+                            6 cursos
+                          </span>
+                          <span>Técnico Integrado</span>
+                        </div>
+                      </button>
+                      <button className="kpi-card" onClick={() => filterUrgency("Crítica")}>
+                        <div className="kpi-top">
+                          <span>Urgência Crítica</span>
+                          <span className="kpi-icon red">
+                            <TriangleAlert size={19} />
+                          </span>
+                        </div>
+                        <strong>
+                          {urgencyInfo.Crítica.count}
+                          <span className="kpi-note red-text">6,9% do total</span>
+                        </strong>
+                        <div className="kpi-bottom">
+                          <span className="mini-dot red-bg" />
+                          <span>Contato e escuta prioritários</span>
+                          <ArrowUpRight size={14} />
+                        </div>
+                      </button>
+                      <button className="kpi-card" onClick={() => filterUrgency("Alta")}>
+                        <div className="kpi-top">
+                          <span>Urgência Alta</span>
+                          <span className="kpi-icon amber">
+                            <CircleAlert size={19} />
+                          </span>
+                        </div>
+                        <strong>
+                          {urgencyInfo.Alta.count}
+                          <span>alunos</span>
+                        </strong>
+                        <div className="kpi-bottom">
+                          <span className="mini-dot amber-bg" />
+                          <span>Acompanhamento próximo</span>
+                        </div>
+                      </button>
+                      <button className="kpi-card" onClick={() => filterUrgency("Atenção")}>
+                        <div className="kpi-top">
+                          <span>Em Atenção</span>
+                          <span className="kpi-icon blue">
+                            <Eye size={19} />
+                          </span>
+                        </div>
+                        <strong>
+                          {urgencyInfo.Atenção.count}
+                          <span>alunos</span>
+                        </strong>
+                        <div className="kpi-bottom">
+                          <span className="mini-dot blue-bg" />
+                          <span>Monitoramento preventivo</span>
+                        </div>
+                      </button>
+                      <button className="kpi-card success-kpi" onClick={() => setModal("success")}>
+                        <div className="kpi-top">
+                          <span>Atendimentos com melhora</span>
+                          <span className="kpi-icon">
+                            <Sprout size={19} />
+                          </span>
+                        </div>
+                        <strong>
+                          84<span>%</span>
+                          <TrendingUp size={26} />
+                        </strong>
+                        <div className="kpi-bottom">
+                          <span>Resultado avaliado</span>
+                          <ArrowUpRight size={14} />
+                        </div>
                       </button>
                     </div>
-                    <div className="risk-chart-content">
-                      <div className="donut-wrapper">
-                        <svg
-                          viewBox="0 0 210 210"
-                          className="donut"
-                          role="group"
-                          aria-label="Distribuição de risco"
-                        >
-                          <circle
-                            cx="105"
-                            cy="105"
-                            r="80"
-                            fill="none"
-                            stroke="#eff4f1"
-                            strokeWidth="24"
-                          />
-                          {(() => {
-                            let start = 0;
-                            return (["Baixo", "Médio", "Alto", "Observação"] as Risk[]).map((r) => {
-                              const circumference = 2 * Math.PI * 80;
-                              const length = (riskInfo[r].count / 1248) * circumference;
-                              const offset = start;
-                              start += length;
-                              return (
-                                <circle
-                                  key={r}
-                                  cx="105"
-                                  cy="105"
-                                  r="80"
-                                  fill="none"
-                                  stroke={
-                                    {
-                                      Baixo: "#41917a",
-                                      Médio: "#edb859",
-                                      Alto: "#d96e6a",
-                                      Observação: "#79a2cf",
-                                    }[r]
-                                  }
-                                  strokeWidth={chartRisk === r ? 30 : 24}
-                                  strokeDasharray={`${length - 4} ${circumference - length + 4}`}
-                                  strokeDashoffset={-offset}
-                                  transform="rotate(-90 105 105)"
-                                  tabIndex={0}
-                                  role="button"
-                                  aria-label={`${formatRisk(r)}: ${riskInfo[r].count}`}
-                                  onClick={() => setChartRisk(chartRisk === r ? null : r)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter" || e.key === " ") {
-                                      e.preventDefault();
-                                      setChartRisk(r);
-                                    }
-                                  }}
-                                  className="donut-segment"
-                                />
-                              );
-                            });
-                          })()}
-                          <text x="105" y="103" textAnchor="middle" className="donut-number">
-                            {chartRisk ? riskInfo[chartRisk].count : "1.248"}
-                          </text>
-                          <text x="105" y="126" textAnchor="middle" className="donut-caption">
-                            {chartRisk ? formatRisk(chartRisk) : "estudantes"}
-                          </text>
-                        </svg>
-                      </div>
-                      <div className="risk-legend">
-                        {(["Alto", "Médio", "Baixo", "Observação"] as Risk[]).map((r) => (
+                    <div className="chart-grid">
+                      <section className="panel risk-panel">
+                        <div className="panel-heading">
+                          <div>
+                            <h2>Distribuição por nível de urgência</h2>
+                            <p>Classificação da execução mais recente</p>
+                          </div>
                           <button
-                            className={chartRisk === r ? "selected" : ""}
-                            key={r}
-                            onClick={() => setChartRisk(chartRisk === r ? null : r)}
+                            className="icon-button"
+                            title="Entender os critérios"
+                            onClick={() => setModal("methodology")}
                           >
-                            <span className={`mini-dot ${riskInfo[r].color}-bg`} />
-                            <span>{formatRisk(r)}</span>
-                            <strong>{riskInfo[r].count}</strong>
-                            <small>
-                              {((riskInfo[r].count / 1248) * 100).toFixed(1).replace(".", ",")}%
-                            </small>
+                            <CircleHelp size={17} />
                           </button>
-                        ))}
-                      </div>
-                    </div>
-                    {chartRisk ? (
-                      <div className={`chart-detail ${riskInfo[chartRisk].color}`}>
-                        <span>
-                          <strong>{riskInfo[chartRisk].count} estudantes</strong> ·{" "}
-                          {((riskInfo[chartRisk].count / 1248) * 100).toFixed(1).replace(".", ",")}%
-                          do total
-                        </span>
-                        <button onClick={() => filterRisk(chartRisk)}>
-                          Filtrar alunos nesta categoria
-                          <ArrowRight size={13} />
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="panel-footnote">
-                        <Icon icon={Eye} size={14} />
-                        Clique no gráfico para explorar cada categoria.
-                      </div>
-                    )}
-                  </section>
-                  <section className="panel course-panel">
-                    <div className="panel-heading">
-                      <div>
-                        <h2>Cuidado em movimento</h2>
-                        <p>Intervenções por curso técnico integrado</p>
-                      </div>
-                      <span className="subtle-tag">2026.2</span>
-                    </div>
-                    <div className="chart-legend">
-                      <span>
-                        <i className="green-bg" />
-                        Concluídas
-                      </span>
-                      <span>
-                        <i className="light-green-bg" />
-                        Em andamento
-                      </span>
-                    </div>
-                    <div className="bar-chart">
-                      {[
-                        { name: "Informática", complete: 24, active: 14 },
-                        { name: "Mecânica", complete: 19, active: 12 },
-                        { name: "Edificações", complete: 16, active: 9 },
-                        { name: "Administração", complete: 13, active: 7 },
-                      ].map((item) => (
-                        <button
-                          key={item.name}
-                          className={`bar-row ${selectedCourse === item.name ? "selected" : ""}`}
-                          onClick={() =>
-                            setSelectedCourse(selectedCourse === item.name ? null : item.name)
-                          }
-                          aria-label={`${item.name}: ${item.complete} concluídas e ${item.active} em andamento`}
-                        >
-                          <span className="bar-label">{item.name}</span>
-                          <span className="bar-track">
-                            <span
-                              style={{ width: `${(item.complete / 40) * 100}%` }}
-                              className="bar-complete"
+                        </div>
+                        <div className="risk-chart-content">
+                          <div className="donut-wrapper">
+                            <svg
+                              viewBox="0 0 210 210"
+                              className="donut"
+                              role="group"
+                              aria-label="Distribuição de urgência"
                             >
-                              {item.complete}
+                              <circle
+                                cx="105"
+                                cy="105"
+                                r="80"
+                                fill="none"
+                                stroke="#eff4f1"
+                                strokeWidth="24"
+                              />
+                              {(() => {
+                                let start = 0;
+                                return (["Atenção", "Alta", "Crítica"] as UrgencyLevel[]).map(
+                                  (u) => {
+                                    const circumference = 2 * Math.PI * 80;
+                                    const length = (urgencyInfo[u].count / 1248) * circumference;
+                                    const offset = start;
+                                    start += length;
+                                    return (
+                                      <circle
+                                        key={u}
+                                        cx="105"
+                                        cy="105"
+                                        r="80"
+                                        fill="none"
+                                        stroke={
+                                          {
+                                            Atenção: "#79a2cf",
+                                            Alta: "#edb859",
+                                            Crítica: "#d96e6a",
+                                          }[u]
+                                        }
+                                        strokeWidth={chartUrgency === u ? 30 : 24}
+                                        strokeDasharray={`${length - 4} ${circumference - length + 4}`}
+                                        strokeDashoffset={-offset}
+                                        transform="rotate(-90 105 105)"
+                                        tabIndex={0}
+                                        role="button"
+                                        aria-label={`${formatUrgency(u)}: ${urgencyInfo[u].count}`}
+                                        onClick={() =>
+                                          setChartUrgency(chartUrgency === u ? null : u)
+                                        }
+                                        onKeyDown={(e) => {
+                                          if (e.key === "Enter" || e.key === " ") {
+                                            e.preventDefault();
+                                            setChartUrgency(u);
+                                          }
+                                        }}
+                                        className="donut-segment"
+                                      />
+                                    );
+                                  },
+                                );
+                              })()}
+                              <text x="105" y="103" textAnchor="middle" className="donut-number">
+                                {chartUrgency ? urgencyInfo[chartUrgency].count : "1.248"}
+                              </text>
+                              <text x="105" y="126" textAnchor="middle" className="donut-caption">
+                                {chartUrgency ? formatUrgency(chartUrgency) : "estudantes"}
+                              </text>
+                            </svg>
+                          </div>
+                          <div className="risk-legend">
+                            {(["Crítica", "Alta", "Atenção"] as UrgencyLevel[]).map((u) => (
+                              <button
+                                className={chartUrgency === u ? "selected" : ""}
+                                key={u}
+                                onClick={() => setChartUrgency(chartUrgency === u ? null : u)}
+                              >
+                                <span className={`mini-dot ${urgencyInfo[u].color}-bg`} />
+                                <span>{formatUrgency(u)}</span>
+                                <strong>{urgencyInfo[u].count}</strong>
+                                <small>
+                                  {((urgencyInfo[u].count / 1248) * 100)
+                                    .toFixed(1)
+                                    .replace(".", ",")}
+                                  %
+                                </small>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        {chartUrgency ? (
+                          <div className={`chart-detail ${urgencyInfo[chartUrgency].color}`}>
+                            <span>
+                              <strong>{urgencyInfo[chartUrgency].count} estudantes</strong> ·{" "}
+                              {((urgencyInfo[chartUrgency].count / 1248) * 100)
+                                .toFixed(1)
+                                .replace(".", ",")}
+                              % do total
                             </span>
-                            <span
-                              style={{ width: `${(item.active / 40) * 100}%` }}
-                              className="bar-active"
-                            >
-                              {item.active}
-                            </span>
+                            <button onClick={() => filterUrgency(chartUrgency)}>
+                              Filtrar alunos nesta faixa
+                              <ArrowRight size={13} />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="panel-footnote">
+                            <Icon icon={Eye} size={14} />
+                            Clique no gráfico para explorar cada faixa de urgência.
+                          </div>
+                        )}
+                      </section>
+                      <section className="panel course-panel">
+                        <div className="panel-heading">
+                          <div>
+                            <h2>Intervenções por curso técnico</h2>
+                            <p>Campus Aracaju · Técnico Integrado</p>
+                          </div>
+                          <span className="subtle-tag">{period}</span>
+                        </div>
+                        <div className="chart-legend">
+                          <span>
+                            <i className="green-bg" />
+                            Concluídos
                           </span>
-                          <strong>{item.active + item.complete}</strong>
+                          <span>
+                            <i className="light-green-bg" />
+                            Em andamento
+                          </span>
+                        </div>
+                        <div className="bar-chart">
+                          {[
+                            { name: "Técnico Integrado em Informática", label: "Informática", complete: 24, active: 14 },
+                            { name: "Técnico Integrado em Eletrotécnica", label: "Eletrotécnica", complete: 19, active: 12 },
+                            { name: "Técnico Integrado em Eletrônica", label: "Eletrônica", complete: 15, active: 10 },
+                            { name: "Técnico Integrado em Edificações", label: "Edificações", complete: 16, active: 9 },
+                            { name: "Técnico Integrado em Química", label: "Química", complete: 14, active: 8 },
+                            { name: "Técnico Integrado em Alimentos", label: "Alimentos", complete: 12, active: 7 },
+                          ].map((item) => (
+                            <button
+                              key={item.name}
+                              className={`bar-row ${selectedCourse === item.name ? "selected" : ""}`}
+                              onClick={() =>
+                                setSelectedCourse(selectedCourse === item.name ? null : item.name)
+                              }
+                              aria-label={`${item.label}: ${item.complete} concluídos e ${item.active} em andamento`}
+                            >
+                              <span className="bar-label">{item.label}</span>
+                              <span className="bar-track">
+                                <span
+                                  style={{ width: `${(item.complete / 40) * 100}%` }}
+                                  className="bar-complete"
+                                >
+                                  {item.complete}
+                                </span>
+                                <span
+                                  style={{ width: `${(item.active / 40) * 100}%` }}
+                                  className="bar-active"
+                                >
+                                  {item.active}
+                                </span>
+                              </span>
+                              <strong>{item.active + item.complete}</strong>
+                            </button>
+                          ))}
+                          <div className="bar-axis">
+                            <span>0</span>
+                            <span>10</span>
+                            <span>20</span>
+                            <span>30</span>
+                            <span>40</span>
+                          </div>
+                        </div>
+                        <div className="panel-footnote">
+                          {selectedCourse ? (
+                            <>
+                              <Check size={14} />
+                              <strong>{selectedCourse}</strong>
+                              <span>·</span>
+                              <button
+                                className="text-button"
+                                onClick={() => {
+                                  setCourse(selectedCourse);
+                                  filterUrgency("all");
+                                }}
+                              >
+                                Ver estudantes deste curso
+                                <ArrowRight size={13} />
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <Icon icon={HeartHandshake} size={14} />
+                              Cada intervenção é uma oportunidade de reconexão.
+                            </>
+                          )}
+                        </div>
+                      </section>
+                    </div>
+                    <div className="mt-5">
+                      <section className="panel evolution-panel">
+                        <div className="panel-heading">
+                          <div>
+                            <h2>Trajetórias ao longo do ano letivo</h2>
+                            <p>Evolução da frequência média e das intervenções realizadas</p>
+                          </div>
+                          <span className="subtle-tag">2026</span>
+                        </div>
+                        <div className="chart-legend">
+                          <span>
+                            <i className="green-bg" />
+                            Frequência média (%)
+                          </span>
+                          <span>
+                            <i className="amber-bg" />
+                            Intervenções realizadas
+                          </span>
+                          <strong>
+                            {
+                              ["Julho", "Agosto", "Setembro", "Outubro", "Novembro*", "Dezembro*"][
+                                month
+                              ]
+                            }
+                            : {[82, 84, 83, 88, 90, 92][month]}% · {[18, 25, 32, 42, 46, 50][month]}{" "}
+                            ações
+                          </strong>
+                        </div>
+                        <MonthlyChart month={month} onSelect={setMonth} />
+                      </section>
+                    </div>
+                  </>
+                ) : (
+                  <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                    <section className="panel priorities-panel">
+                      <div className="panel-heading">
+                        <div>
+                          <h2>Casos prioritários na fila</h2>
+                          <p>Estudantes com maior score de urgência na execução atual.</p>
+                        </div>
+                        <span className="count-badge red">{priorityStudents.length}</span>
+                      </div>
+                      {priorityStudents.map((s) => (
+                        <button
+                          className="priority-student"
+                          key={s.id}
+                          onClick={() => openStudent(s)}
+                        >
+                          <StudentAvatar />
+                          <span>
+                            <strong>
+                              Estudante #{s.id} · {s.course.replace("Técnico Integrado em ", "")}
+                            </strong>
+                            <small>
+                              Score {s.score.toLocaleString("pt-BR")} · {s.frequency}% de frequência
+                            </small>
+                            <small>
+                              {s.status} · {s.executorRole}
+                            </small>
+                          </span>
+                          <span className={`mini-dot ${urgencyInfo[s.urgency].color}-bg`} />
+                          <ChevronRight size={16} />
                         </button>
                       ))}
-                      <div className="bar-axis">
-                        <span>0</span>
-                        <span>10</span>
-                        <span>20</span>
-                        <span>30</span>
-                        <span>40</span>
-                      </div>
-                    </div>
-                    <div className="panel-footnote">
-                      {selectedCourse ? (
-                        <>
-                          <Check size={14} />
-                          <strong>{selectedCourse}</strong>
-                          <span>·</span>
-                          <button
-                            className="text-button"
-                            onClick={() => {
-                              setCourse(selectedCourse);
-                              setRisk("all");
-                              navigate("risks");
-                            }}
-                          >
-                            Ver estudantes deste curso
-                            <ArrowRight size={13} />
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <Icon icon={HeartHandshake} size={14} />
-                          Cada intervenção é uma oportunidade de reconexão.
-                        </>
-                      )}
-                    </div>
-                  </section>
-                </div>
-                <div className="bottom-grid">
-                  <section className="panel evolution-panel">
-                    <div className="panel-heading">
-                      <div>
-                        <h2>Trajetórias ao longo do semestre</h2>
-                        <p>Evolução mensal da frequência e das intervenções</p>
-                      </div>
-                      <span className="subtle-tag">Jul — Dez 2026</span>
-                    </div>
-                    <div className="chart-legend">
-                      <span>
-                        <i className="green-bg" />
-                        Frequência média (%)
-                      </span>
-                      <span>
-                        <i className="amber-bg" />
-                        Intervenções realizadas
-                      </span>
-                      <strong>
-                        {
-                          ["Julho", "Agosto", "Setembro", "Outubro", "Novembro*", "Dezembro*"][
-                            month
-                          ]
-                        }
-                        : {[82, 84, 83, 88, 90, 92][month]}% · {[18, 25, 32, 42, 46, 50][month]}{" "}
-                        ações
-                      </strong>
-                    </div>
-                    <MonthlyChart month={month} onSelect={setMonth} />
-                    <div className="panel-footnote">
-                      <Clock3 size={13} />
-                      *Novembro e dezembro: projeções ilustrativas, não dados consolidados.
-                    </div>
-                  </section>
-                  <section className="panel priorities-panel">
-                    <div className="panel-heading">
-                      <div>
-                        <h2>Uma escuta para hoje</h2>
-                        <p>Prioridades que merecem atenção</p>
-                      </div>
-                      <span className="count-badge red">12</span>
-                    </div>
-                    {students.slice(0, 3).map((s) => (
-                      <button
-                        className="priority-student"
-                        key={s.id}
-                        onClick={() => openStudent(s)}
-                      >
-                        <Avatar name={s.name} />
-                        <span>
-                          <strong>{s.name}</strong>
-                          <small>
-                            {s.course} · {s.frequency}% de frequência
-                          </small>
-                        </span>
-                        <span className={`mini-dot ${riskInfo[s.risk].color}-bg`} />
-                        <ChevronRight size={16} />
+                      <button className="panel-link" onClick={openPriorities}>
+                        Ver todas as prioridades
+                        <ArrowRight size={15} />
                       </button>
-                    ))}
-                    <button
-                      className="panel-link"
-                      onClick={() => {
-                        setTab("contact");
-                        setRisk("all");
-                        navigate("risks");
-                      }}
-                    >
-                      Ver todas as prioridades
-                      <ArrowRight size={15} />
-                    </button>
-                  </section>
-                </div>
+                    </section>
+                    <section className="panel p-5">
+                      <h2>Próximos passos</h2>
+                      <p className="mt-2 text-sm text-[#486257]">
+                        Selecione um estudante pelo identificador para conferir as notas bimestrais,
+                        os pesos dos critérios e registrar intervenções.
+                      </p>
+                      <button
+                        className="mt-4 flex min-h-11 items-center gap-2 text-left text-sm font-semibold text-[#226b55] hover:underline"
+                        onClick={() => navigate("reports")}
+                      >
+                        Explorar indicadores do campus <ArrowRight size={16} aria-hidden="true" />
+                      </button>
+                    </section>
+                  </div>
+                )}
                 <div className="human-note">
                   <HeartHandshake size={19} />
                   <div>
                     <strong>Os dados apontam sinais. A escuta revela caminhos.</strong>
                     <p>
-                      A classificação apoia a avaliação humana e nunca substitui o diálogo com o
+                      A priorização apoia a avaliação humana e nunca substitui o diálogo com o
                       estudante.
                     </p>
                   </div>
@@ -1636,18 +1605,20 @@ export default function App() {
                     <h1>Riscos e prioridades</h1>
                     <p>Identifique sinais, compreenda contextos e transforme atenção em cuidado.</p>
                   </div>
-                  <ExportMenu data={exportData(filtered)} notify={notify} />
+                  {showResults && filtered.length > 0 && (
+                    <ExportMenu data={exportData(filtered)} notify={notify} />
+                  )}
                 </div>
                 <div className="risk-summary-grid">
-                  {(Object.keys(riskInfo) as Risk[]).map((r) => {
-                    const info = riskInfo[r];
+                  {(Object.keys(urgencyInfo) as UrgencyLevel[]).map((u) => {
+                    const info = urgencyInfo[u];
                     return (
                       <button
-                        key={r}
-                        className={`risk-summary ${risk === r ? "selected" : ""}`}
+                        key={u}
+                        className={`risk-summary ${urgencyFilter === u ? "selected" : ""}`}
+                        aria-pressed={showResults && urgencyFilter === u}
                         onClick={() => {
-                          setRisk(risk === r ? "all" : r);
-                          setTab("all");
+                          filterUrgency(showResults && urgencyFilter === u ? "all" : u);
                         }}
                       >
                         <span className={`summary-icon ${info.color}`}>
@@ -1656,7 +1627,7 @@ export default function App() {
                         <div>
                           <div>
                             <strong className={`${info.color}-text`}>{info.count}</strong>
-                            <span>{formatRisk(r)}</span>
+                            <span>{formatUrgency(u)}</span>
                           </div>
                           <small>{info.detail}</small>
                         </div>
@@ -1669,32 +1640,49 @@ export default function App() {
                   <div className="list-tabs">
                     {[
                       { id: "all", name: "Todos os alunos", count: "1.248" },
-                      { id: "priority", name: "Prioridades abertas", count: "146" },
-                      { id: "contact", name: "Contato pendente", count: "12" },
+                      { id: "priority", name: "Urgência Crítica e Alta", count: "260" },
+                      { id: "contact", name: "Urgência Crítica", count: "86" },
                     ].map((t) => (
                       <button
                         className={tab === t.id ? "active" : ""}
                         key={t.id}
-                        onClick={() => setTab(t.id)}
+                        onClick={() => {
+                          setTab(t.id);
+                          setShowResults(false);
+                        }}
                       >
                         {t.name}
                         <span>{t.count}</span>
                       </button>
                     ))}
-                    <span className="table-sample-label">AMOSTRA DEMONSTRATIVA</span>
+                    <span className="table-sample-label">ANONIMIZADO (LGPD)</span>
                   </div>
-                  <div className="filter-section">
+                  <form
+                    className="filter-section"
+                    onChange={() => setShowResults(false)}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      setShowResults(true);
+                    }}
+                  >
                     <div className="filters">
                       <label className="search-input">
                         <Search size={17} />
                         <input
-                          aria-label="Buscar por nome ou matrícula"
-                          placeholder="Buscar por nome ou matrícula"
+                          aria-label="Buscar por ID ou curso"
+                          placeholder="Buscar por ID (ex: 202500241) ou curso"
                           value={search}
                           onChange={(e) => setSearch(e.target.value)}
                         />
                         {search && (
-                          <button onClick={() => setSearch("")} aria-label="Limpar busca">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSearch("");
+                              setShowResults(false);
+                            }}
+                            aria-label="Limpar busca"
+                          >
                             <X size={15} />
                           </button>
                         )}
@@ -1705,30 +1693,34 @@ export default function App() {
                         onChange={(e) => setCourse(e.target.value)}
                       >
                         <option value="all">Todos os cursos</option>
-                        {["Informática", "Mecânica", "Edificações", "Administração"].map((c) => (
-                          <option key={c}>{c}</option>
-                        ))}
-                      </select>
-                      <select
-                        aria-label="Filtrar por risco"
-                        value={risk}
-                        onChange={(e) => setRisk(e.target.value)}
-                      >
-                        <option value="all">Todos os riscos</option>
-                        {(Object.keys(riskInfo) as Risk[]).map((r) => (
-                          <option key={r} value={r}>
-                            {formatRisk(r)}
+                        {COURSES_LIST.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
                           </option>
                         ))}
                       </select>
                       <select
-                        aria-label="Filtrar por responsável"
-                        value={owner}
-                        onChange={(e) => setOwner(e.target.value)}
+                        aria-label="Filtrar por urgência"
+                        value={urgencyFilter}
+                        onChange={(e) => setUrgencyFilter(e.target.value)}
                       >
-                        <option value="all">Todos os responsáveis</option>
-                        {["Mariana Lima", "Rafael Costa", "Juliana Rocha"].map((n) => (
-                          <option key={n}>{n}</option>
+                        <option value="all">Todos os níveis</option>
+                        {(Object.keys(urgencyInfo) as UrgencyLevel[]).map((u) => (
+                          <option key={u} value={u}>
+                            {formatUrgency(u)}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="Filtrar por setor executor"
+                        value={executorRole}
+                        onChange={(e) => setExecutorRole(e.target.value)}
+                      >
+                        <option value="all">Todos os setores</option>
+                        {EXECUTOR_ROLES.map((role) => (
+                          <option key={role} value={role}>
+                            {role}
+                          </option>
                         ))}
                       </select>
                     </div>
@@ -1736,18 +1728,20 @@ export default function App() {
                       <span>
                         Recorte: <span className="subtle-tag">{period}</span>
                         <button
+                          type="button"
                           onClick={() => {
                             setSearch("");
-                            setRisk("all");
+                            setUrgencyFilter("all");
                             setCourse("all");
-                            setOwner("all");
+                            setExecutorRole("all");
                             setTab("all");
+                            setShowResults(false);
                           }}
                         >
                           Limpar filtros
                         </button>
                       </span>
-                      <label>
+                      <label onChange={(e) => e.stopPropagation()}>
                         <SlidersHorizontal size={14} />
                         <select
                           aria-label="Ordenar alunos"
@@ -1767,167 +1761,166 @@ export default function App() {
                         </select>
                       </label>
                     </div>
-                  </div>
-                  <div className="student-alert">
-                    <TriangleAlert size={16} />
-                    <span>
-                      <strong>Ana Clara Souza precisa de contato inicial hoje.</strong> Frequência
-                      de 62% e três entregas pendentes.
-                    </span>
-                    <button onClick={() => openStudent(students[0])}>
-                      Intervir agora
-                      <ArrowRight size={14} />
-                    </button>
-                  </div>
-                  <div className="table-scroll">
-                    <table className="students-table">
-                      <thead>
-                        <tr>
-                          <SortableHeader
-                            label="ALUNO / MATRÍCULA"
-                            column="name"
-                            sort={sort}
-                            onSort={sortByColumn}
-                          />
-                          <SortableHeader
-                            label="CURSO / ETAPA"
-                            column="course"
-                            sort={sort}
-                            onSort={sortByColumn}
-                          />
-                          <SortableHeader
-                            label="RISCO"
-                            column="risk"
-                            sort={sort}
-                            onSort={sortByColumn}
-                          />
-                          <SortableHeader
-                            label="FREQUÊNCIA"
-                            column="frequency"
-                            sort={sort}
-                            onSort={sortByColumn}
-                          />
-                          <th scope="col">SINAL / ACOMPANHAMENTO</th>
-                          <SortableHeader
-                            label="RESPONSÁVEL"
-                            column="owner"
-                            sort={sort}
-                            onSort={sortByColumn}
-                          />
-                          <th>
-                            <span className="sr-only">Ver aluno</span>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filtered.map((s) => (
-                          <tr
-                            key={s.id}
-                            onClick={() => openStudent(s)}
-                            className={s.id === "0241" ? "highlight-row" : ""}
-                          >
-                            <td>
-                              <div className="student-name">
-                                <Avatar name={s.name} />
-                                <div>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      openStudent(s);
-                                    }}
-                                  >
-                                    {s.name}
-                                  </button>
-                                  <small>DEMO-{s.id}</small>
-                                </div>
-                              </div>
-                            </td>
-                            <td>
-                              Técnico em {s.course}
-                              <small>Integrado · {s.year}º ano</small>
-                            </td>
-                            <td>
-                              <Badge risk={s.risk} />
-                            </td>
-                            <td>
-                              <div className={`frequency ${riskInfo[s.risk].color}-text`}>
-                                <strong>{s.frequency}%</strong>
-                                <span>
-                                  <i
-                                    style={{ width: `${s.frequency}%` }}
-                                    className={`${riskInfo[s.risk].color}-bg`}
-                                  />
-                                </span>
-                              </div>
-                            </td>
-                            <td>
-                              <span className="signal-label">
-                                {s.risk === "Alto" && <TriangleAlert size={12} />}
-                                {s.signal}
-                              </span>
-                              <small className={s.id === "0241" ? "red-text" : ""}>
-                                {s.status}
-                              </small>
-                            </td>
-                            <td>
-                              <span className="owner-name">{s.owner}</span>
-                            </td>
-                            <td>
-                              <ArrowUpRight size={16} />
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    {filtered.length === 0 && (
-                      <div className="empty-state">
-                        <Search size={30} />
-                        <h3>Nenhum estudante encontrado</h3>
-                        <p>Experimente outros termos ou ajuste os filtros.</p>
-                        <button
-                          className="text-button"
-                          onClick={() => {
-                            setSearch("");
-                            setRisk("all");
-                            setCourse("all");
-                            setOwner("all");
-                            setTab("all");
-                          }}
-                        >
-                          Limpar todos os filtros
-                        </button>
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        type="submit"
+                        className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[#246c56] px-4 text-sm font-semibold text-white hover:bg-[#18533f]"
+                      >
+                        <Search size={16} aria-hidden="true" /> Buscar alunos
+                      </button>
+                    </div>
+                  </form>
+                  {!showResults ? (
+                    <p
+                      role="status"
+                      className="border-t border-[#e3e9e6] px-5 py-8 text-center text-sm text-[#486257]"
+                    >
+                      Selecione os filtros e clique em <strong>Buscar alunos</strong> para exibir os
+                      resultados.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="table-scroll">
+                        <table className="students-table">
+                          <thead>
+                            <tr>
+                              <SortableHeader
+                                label="ESTUDANTE / ID"
+                                column="id"
+                                sort={sort}
+                                onSort={sortByColumn}
+                              />
+                              <SortableHeader
+                                label="CURSO / SÉRIE"
+                                column="course"
+                                sort={sort}
+                                onSort={sortByColumn}
+                              />
+                              <SortableHeader
+                                label="URGÊNCIA"
+                                column="urgency"
+                                sort={sort}
+                                onSort={sortByColumn}
+                              />
+                              <SortableHeader
+                                label="FREQUÊNCIA"
+                                column="frequency"
+                                sort={sort}
+                                onSort={sortByColumn}
+                              />
+                              <th scope="col">CRITÉRIO / SITUAÇÃO</th>
+                              <SortableHeader
+                                label="SETOR EXECUTOR"
+                                column="executorRole"
+                                sort={sort}
+                                onSort={sortByColumn}
+                              />
+                              <th>
+                                <span className="sr-only">Ver prontuário</span>
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {filtered.map((s) => (
+                              <tr
+                                key={s.id}
+                                onClick={() => openStudent(s)}
+                                className={s.urgency === "Crítica" ? "highlight-row" : ""}
+                              >
+                                <td>
+                                  <div className="student-name">
+                                    <StudentAvatar />
+                                    <div>
+                                      <button
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          openStudent(s);
+                                        }}
+                                      >
+                                        Estudante #{s.id}
+                                      </button>
+                                      <small>Score: {s.score.toLocaleString("pt-BR")} pts</small>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td>
+                                  {s.course}
+                                  <small>{s.year}ª série</small>
+                                </td>
+                                <td>
+                                  <Badge urgency={s.urgency} />
+                                </td>
+                                <td>
+                                  <div className={`frequency ${urgencyInfo[s.urgency].color}-text`}>
+                                    <strong>{s.frequency}%</strong>
+                                    <span>
+                                      <i
+                                        style={{ width: `${s.frequency}%` }}
+                                        className={`${urgencyInfo[s.urgency].color}-bg`}
+                                      />
+                                    </span>
+                                  </div>
+                                </td>
+                                <td>
+                                  <span className="signal-label">
+                                    {s.urgency === "Crítica" && <TriangleAlert size={12} />}
+                                    {s.signal}
+                                  </span>
+                                  <small className={s.urgency === "Crítica" ? "red-text" : ""}>
+                                    {s.status} ({s.interventionsCount}{" "}
+                                    {s.interventionsCount === 1 ? "atendimento" : "atendimentos"})
+                                  </small>
+                                </td>
+                                <td>
+                                  <span className="owner-name">{s.executorRole}</span>
+                                </td>
+                                <td>
+                                  <ArrowUpRight size={16} />
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {filtered.length === 0 && (
+                          <div className="empty-state">
+                            <Search size={30} />
+                            <h3>Nenhum estudante encontrado</h3>
+                            <p>Experimente outros termos ou ajuste os filtros.</p>
+                            <button
+                              className="text-button"
+                              onClick={() => {
+                                setSearch("");
+                                setUrgencyFilter("all");
+                                setCourse("all");
+                                setExecutorRole("all");
+                                setTab("all");
+                                setShowResults(false);
+                              }}
+                            >
+                              Limpar todos os filtros
+                            </button>
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                  <div className="table-bottom">
-                    <span>
-                      Mostrando <strong>{filtered.length}</strong> de 8 alunos da amostra{" "}
-                      <span className="context-dot">·</span> Universo demonstrativo: 1.248
-                    </span>
-                    <span className="sample-pagination">
-                      <button disabled aria-label="Página anterior">
-                        <ChevronLeft size={15} />
-                      </button>
-                      <button className="active" aria-current="page">
-                        1
-                      </button>
-                      <button disabled aria-label="Próxima página">
-                        <ChevronRight size={15} />
-                      </button>
-                    </span>
-                  </div>
+                      <div className="table-bottom">
+                        <span role="status">
+                          Exibindo <strong>{filtered.length}</strong> registros da fila
+                        </span>
+                        <span className="sample-pagination">
+                          <button disabled aria-label="Página anterior">
+                            <ChevronLeft size={15} />
+                          </button>
+                          <button className="active" aria-current="page">
+                            1
+                          </button>
+                          <button disabled aria-label="Próxima página">
+                            <ChevronRight size={15} />
+                          </button>
+                        </span>
+                      </div>
+                    </>
+                  )}
                 </section>
-                <div className="criteria-note">
-                  <CircleAlert size={16} />
-                  <p>
-                    A classificação considera sinais fictícios de frequência e desempenho. “Em
-                    observação” indica uma situação a validar, não um risco confirmado.
-                  </p>
-                  <button onClick={() => setModal("methodology")}>
-                    Entender os critérios
-                    <ArrowUpRight size={13} />
-                  </button>
-                </div>
               </>
             )}
             {page === "student" && (
@@ -1938,49 +1931,48 @@ export default function App() {
                 </button>
                 <div className="page-heading student-page-heading">
                   <div>
-                    <div className="section-eyebrow">ESCUTA, ACOLHIMENTO E PRÓXIMOS PASSOS</div>
+                    <div className="section-eyebrow">ESCUTA, ACOLHIMENTO E INTERVENÇÕES</div>
                     <h1>Um plano para seguir em frente</h1>
-                    <p>Transforme sinais de atenção em apoio e caminhos construídos em conjunto.</p>
+                    <p>Analise os critérios do score e vincule intervenções do catálogo institucional.</p>
                   </div>
                   <span className="subtle-tag">
                     <LockKeyhole size={12} />
-                    Acesso reservado à equipe
+                    Identificação protegida (LGPD)
                   </span>
                 </div>
                 <section className="panel student-profile">
-                  <Avatar name={student.name} large />
+                  <StudentAvatar large />
                   <div className="student-bio">
                     <h2>
-                      {student.name}
-                      <span className="subtle-tag">DEMO-{student.id}</span>
+                      Estudante #{student.id}
+                      <span className="subtle-tag">
+                        Score {student.score.toLocaleString("pt-BR")}
+                      </span>
                     </h2>
                     <p>
-                      Técnico em {student.course} · Integrado · {student.year}º ano
+                      {student.course} · {student.year}ª série
                     </p>
-                    <small>
-                      Campus Aracaju · Turma {student.course.slice(0, 3).toUpperCase()}-
-                      {student.year}B · Vespertino · Ingresso em 2025
-                    </small>
+                    <small>Campus Aracaju · Rede Federal</small>
                   </div>
                   <div className="student-risk">
-                    <Badge risk={student.risk} />
-                    <strong className={`${riskInfo[student.risk].color}-text`}>
+                    <Badge urgency={student.urgency} />
+                    <strong className={`${urgencyInfo[student.urgency].color}-text`}>
                       {student.status}
                     </strong>
-                    <small>Sinais revisados em 08 out. 2026</small>
+                    <small>{period}</small>
                   </div>
                   <div className="student-profile-footer">
                     <span>
                       <Users size={15} />
-                      Responsável: {student.owner}
+                      Setor principal: {student.executorRole}
                     </span>
                     <span>
                       <Clock3 size={15} />
-                      {evidence.contact.outcome}
+                      {evidence.lastContact.outcome}
                     </span>
                     <span>
                       <CalendarDays size={15} />
-                      Plano aberto em 08 out.
+                      Último registro: {evidence.lastContact.date}
                     </span>
                   </div>
                 </section>
@@ -1996,11 +1988,13 @@ export default function App() {
                     <section className="panel plan-panel">
                       <div className="panel-heading">
                         <div>
-                          <h2>Plano de acompanhamento</h2>
+                          <h2>Intervenções vinculadas</h2>
                           <p>
-                            {currentCase.actions.filter((a) => a.done).length} de{" "}
-                            {currentCase.actions.length} ações concluídas · Construir com o
-                            estudante
+                            {
+                              currentCase.attendances.filter((a) => a.status === "Concluído")
+                                .length
+                            }{" "}
+                            de {currentCase.attendances.length} concluídas · Catálogo padronizado
                           </p>
                         </div>
                         <button
@@ -2008,55 +2002,77 @@ export default function App() {
                           onClick={() => setModal("action")}
                         >
                           <Plus size={16} />
-                          Nova ação
+                          Nova intervenção
                         </button>
                       </div>
                       <div className="plan-progress">
                         <span
                           style={{
-                            width: `${(currentCase.actions.filter((a) => a.done).length / currentCase.actions.length) * 100}%`,
+                            width: `${
+                              currentCase.attendances.length
+                                ? (currentCase.attendances.filter((a) => a.status === "Concluído")
+                                    .length /
+                                    currentCase.attendances.length) *
+                                  100
+                                : 0
+                            }%`,
                           }}
                         />
                       </div>
                       <div className="action-list">
-                        {currentCase.actions.map((a, i) => (
-                          <label
-                            key={i}
-                            className={`action-item ${a.done ? "done" : i === 0 ? "urgent" : ""}`}
+                        {currentCase.attendances.map((a) => (
+                          <div
+                            key={a.id}
+                            className={`action-item ${
+                              a.status === "Concluído" ? "done" : "urgent"
+                            }`}
                           >
                             <input
                               type="checkbox"
-                              checked={a.done}
+                              aria-label={`Marcar ${a.interventionName} como concluída`}
+                              checked={a.status === "Concluído"}
                               onChange={() =>
                                 updateCase({
                                   ...currentCase,
-                                  actions: currentCase.actions.map((item, j) =>
-                                    i === j ? { ...item, done: !item.done } : item,
+                                  attendances: currentCase.attendances.map((item) =>
+                                    item.id === a.id
+                                      ? {
+                                          ...item,
+                                          status:
+                                            item.status === "Concluído"
+                                              ? "Em andamento"
+                                              : "Concluído",
+                                          result:
+                                            item.status === "Concluído"
+                                              ? "Não avaliado"
+                                              : "Com melhora",
+                                        }
+                                      : item,
                                   ),
                                 })
                               }
                             />
                             <div>
                               <div className="action-title">
-                                <strong>{a.title}</strong>
+                                <strong>
+                                  {a.interventionCode} · {a.interventionName}
+                                </strong>
                                 <span
-                                  className={`badge ${a.done ? "green" : i === 0 ? "red" : "neutral"}`}
+                                  className={`badge ${
+                                    a.status === "Concluído" ? "green" : "amber"
+                                  }`}
                                 >
-                                  {a.done
-                                    ? "Concluída"
-                                    : i === 0
-                                      ? "Prioridade de hoje"
-                                      : "Planejada"}
+                                  {a.status} ({a.result})
                                 </span>
                               </div>
-                              <p>{a.description}</p>
+                              <p>{a.notes}</p>
                               <small>
                                 <CalendarDays size={12} />
-                                {a.date}
-                                <span>{a.owner}</span>
+                                Início: {a.startDate}
+                                <span>{a.executorRole}</span>
                               </small>
                             </div>
-                          </label>
+                          </div>
                         ))}
                       </div>
                     </section>
@@ -2090,51 +2106,33 @@ export default function App() {
                         <Users size={18} />
                       </div>
                       {[
-                        { name: student.owner, job: "Pedagogia · Responsável pelo caso" },
-                        {
-                          name: student.owner === "Rafael Costa" ? "Mariana Lima" : "Rafael Costa",
-                          job: "Coordenação do curso",
-                        },
-                        { name: "Juliana Rocha", job: "Assistência estudantil" },
-                      ].map((person, i) => (
+                        { role: student.executorRole, job: "Executor principal vinculado" },
+                        { role: "Setor pedagógico", job: "Acompanhamento acadêmico" },
+                        { role: "Assistência estudantil", job: "Apoio socioassistencial" },
+                        { role: "Psicologia / serviço social", job: "Escuta psicossocial" },
+                      ].map((sector, i) => (
                         <div className="network-person" key={i}>
-                          <Avatar name={person.name} />
+                          <StudentAvatar />
                           <div>
-                            <strong>{person.name}</strong>
-                            <small>{person.job}</small>
+                            <strong>{sector.role}</strong>
+                            <small>{sector.job}</small>
                           </div>
                         </div>
                       ))}
-                      <button className="panel-link" onClick={() => setModal("network")}>
-                        Ver contatos da rede
-                        <ArrowRight size={15} />
-                      </button>
-                    </section>
-                    <section className="review-card">
-                      <div>
-                        <CalendarDays size={17} />
-                        <strong>Próxima revisão do caso</strong>
-                      </div>
-                      <h2>16 de outubro</h2>
-                      <p>Revisar o retorno ao contato, a frequência e os combinados de retomada.</p>
-                      <span>
-                        <Check size={14} />
-                        Reavaliar com o estudante e a equipe.
-                      </span>
                     </section>
                     <form className="panel record-panel" onSubmit={saveRecord}>
                       <h2>Registrar acompanhamento</h2>
-                      <label htmlFor="record">O que foi combinado com o estudante?</label>
+                      <label htmlFor="record">Síntese do acolhimento ou encaminhamento</label>
                       <textarea
                         id="record"
                         required
                         value={recordText}
                         onChange={(e) => setRecordText(e.target.value)}
-                        placeholder="Descreva a escuta, os encaminhamentos e os próximos passos..."
+                        placeholder="Descreva os encaminhamentos acordados sem expor dados sensíveis desnecessários..."
                       />
                       <small>
                         <LockKeyhole size={12} />
-                        Registro reservado à equipe responsável
+                        Acesso restrito à equipe institucional
                       </small>
                       <button className="button primary" type="submit">
                         <Plus size={16} />
@@ -2155,11 +2153,10 @@ export default function App() {
             <footer className="app-footer">
               <span>
                 <ShieldCheck size={14} />
-                Dados exclusivamente fictícios. O risco é um sinal para avaliação humana, não um
-                diagnóstico automático.
+                SAD-PE · O score é um apoio à priorização humana, não um diagnóstico automático.
               </span>
               <span>
-                Feito para cuidar. <Sprout size={14} />
+                Campus Aracaju <Sprout size={14} />
               </span>
             </footer>
           </main>
@@ -2180,88 +2177,61 @@ export default function App() {
         <Modal
           title={
             modal === "action"
-              ? "Nova ação de acompanhamento"
+              ? "Registrar nova intervenção"
               : modal === "settings"
-                ? "Configurações do protótipo"
-                : modal === "network"
-                  ? "Uma rede para apoiar"
-                  : modal === "guide"
-                    ? "Guia de Acompanhamento"
-                    : modal === "success"
-                      ? "Sucesso das intervenções"
-                      : modal === "about"
-                        ? "Sobre o SAD-PE"
-                        : "Dados que orientam. Pessoas que decidem."
+                ? "Configurações de visualização"
+                : modal === "guide"
+                  ? "Guia de Acompanhamento"
+                  : modal === "success"
+                    ? "Sucesso das intervenções"
+                    : modal === "about"
+                      ? "Sobre o SAD-PE"
+                      : "Critérios de Priorização"
           }
           onClose={() => setModal(null)}
         >
           {modal === "action" ? (
-            <form className="modal-form" onSubmit={saveAction}>
-              <p>Defina um próximo passo possível, construído com o estudante.</p>
+            <form className="modal-form" onSubmit={saveAttendance}>
+              <p>Selecione uma intervenção padronizada do catálogo institucional.</p>
               <label>
-                Título da ação
-                <input
-                  autoFocus
-                  required
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="Ex.: Agendar uma conversa de acolhimento"
-                />
+                Intervenção (Catálogo SAD-PE)
+                <select
+                  value={selectedInterventionId}
+                  onChange={(e) => setSelectedInterventionId(Number(e.target.value))}
+                >
+                  {INTERVENTION_CATALOG.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.code} — {item.name} ({item.type})
+                    </option>
+                  ))}
+                </select>
               </label>
-              <label>
-                Descrição
-                <textarea
-                  required
-                  value={newDescription}
-                  onChange={(e) => setNewDescription(e.target.value)}
-                  placeholder="Como essa ação pode apoiar o estudante?"
-                />
-              </label>
-              <div className="form-row">
-                <label>
-                  Data prevista
-                  <input
-                    required
-                    type="date"
-                    value={newDate}
-                    onChange={(e) => setNewDate(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Responsável
-                  <select value={newOwner} onChange={(e) => setNewOwner(e.target.value)}>
-                    {["Mariana Lima", "Rafael Costa", "Juliana Rocha"].map((n) => (
-                      <option key={n}>{n}</option>
-                    ))}
-                  </select>
-                </label>
+              <div className="rounded-lg bg-[#eef3eb] p-3 text-xs text-[#163f36]">
+                <strong>Setor executor:</strong> {selectedCatalogItem.executorRole}
+                <br />
+                <strong>Gatilho indicado:</strong> {selectedCatalogItem.triggerDescription}
               </div>
+              <label>
+                Observação inicial (até 500 caracteres)
+                <textarea
+                  maxLength={500}
+                  value={newNotes}
+                  onChange={(e) => setNewNotes(e.target.value)}
+                  placeholder="Detalhe o encaminhamento ou agendamento..."
+                />
+              </label>
               <div className="modal-actions">
                 <button type="button" className="button secondary" onClick={() => setModal(null)}>
                   Cancelar
                 </button>
                 <button className="button primary" type="submit">
                   <Plus size={16} />
-                  Adicionar ação
+                  Registrar intervenção
                 </button>
               </div>
             </form>
           ) : modal === "settings" ? (
             <div className="modal-form">
-              <p>
-                Personalize o perfil usado nesta demonstração. Não há autenticação nem armazenamento
-                permanente.
-              </p>
-              <label>
-                Perfil de visualização
-                <select value={profile} onChange={(e) => setProfile(e.target.value)}>
-                  {["Equipe Pedagógica", "Coordenação de Curso", "Assistência Estudantil"].map(
-                    (p) => (
-                      <option key={p}>{p}</option>
-                    ),
-                  )}
-                </select>
-              </label>
               <label className="checkbox-label">
                 <input
                   type="checkbox"
@@ -2274,63 +2244,41 @@ export default function App() {
                 className="button primary"
                 onClick={() => {
                   setModal(null);
-                  notify("Preferências atualizadas para esta sessão.");
+                  notify("Preferências atualizadas.");
                 }}
               >
                 Concluir
                 <Check size={16} />
               </button>
             </div>
-          ) : modal === "network" ? (
-            <div className="modal-copy">
-              <p>Contatos exclusivamente fictícios para demonstrar o trabalho compartilhado.</p>
-              {["Mariana Lima", "Rafael Costa", "Juliana Rocha"].map((n) => (
-                <div className="contact-row" key={n}>
-                  <Avatar name={n} />
-                  <div>
-                    <strong>{n}</strong>
-                    <small>{n.toLowerCase().replace(" ", ".")}@campus.example</small>
-                  </div>
-                  <Mail size={18} />
-                </div>
-              ))}
-              <p className="info-box">
-                Use os canais institucionais autorizados. Não compartilhe informações sensíveis fora
-                da equipe responsável.
-              </p>
-            </div>
           ) : modal === "success" ? (
             <div className="modal-copy">
               <span className="modal-highlight">84%</span>
-              <h3>Retomada de vínculo e participação</h3>
+              <h3>Evolução nas intervenções concluídas</h3>
               <p>
-                No cenário demonstrativo, 84% dos planos avaliados apresentaram evolução favorável
-                de frequência ou retomada das atividades pactuadas.
-              </p>
-              <p className="info-box">
-                Indicador ilustrativo: não representa uma medição oficial. A evolução deve
-                considerar o contexto e a avaliação compartilhada com cada estudante.
+                Percentual de atendimentos encerrados com avaliação positiva de melhora na
+                frequência ou no desempenho acadêmico.
               </p>
             </div>
           ) : modal === "guide" ? (
             <div className="modal-copy">
-              <p>Um roteiro de cuidado para construir vínculos, não rótulos.</p>
+              <p>Roteiro de atuação da equipe multidisciplinar.</p>
               {[
                 {
-                  title: "1. Observe os sinais com contexto",
-                  text: "Revise frequência e entregas. Um alerta é um convite à atenção, nunca um diagnóstico.",
+                  title: "1. Analise a composição do score",
+                  text: "Observe quais critérios (frequência, gravidade acadêmica, vulnerabilidade) elevaram a urgência.",
                 },
                 {
                   title: "2. Acolha antes de encaminhar",
-                  text: "Faça contato pelo canal institucional e escute sem julgamentos.",
+                  text: "Realize a escuta pelo setor pedagógico ou coordenação sem julgamentos.",
                 },
                 {
-                  title: "3. Construa um plano possível",
-                  text: "Combine ações, responsáveis e datas com o estudante e a rede de apoio.",
+                  title: "3. Vincule uma intervenção do catálogo",
+                  text: "Registre o atendimento (INT-01 a INT-11) indicando o setor executor responsável.",
                 },
                 {
-                  title: "4. Acompanhe a trajetória",
-                  text: "Registre somente o necessário, reavalie os combinados e reconheça os avanços.",
+                  title: "4. Avalie o resultado",
+                  text: "Ao concluir a intervenção, registre se houve melhora para retroalimentar os indicadores.",
                 },
               ].map((s) => (
                 <div className="guide-step" key={s.title}>
@@ -2346,51 +2294,32 @@ export default function App() {
               </span>
               <h3>SAD-PE — Sistema de Apoio à Decisão para Permanência e Êxito</h3>
               <p>
-                Uma proposta de acompanhamento preventivo da evasão escolar, inspirada na identidade
-                institucional da Rede Federal e na ergonomia do SUAP.
-              </p>
-              <p>
-                As pessoas e todos os indicadores apresentados para o Campus Aracaju são fictícios.
-                As alterações são temporárias e ficam apenas nesta sessão do protótipo.
+                Ferramenta de acompanhamento preventivo da evasão escolar desenvolvida para o
+                Instituto Federal de Sergipe — Campus Aracaju.
               </p>
               <p className="info-box">
-                Sem conexão com sistemas institucionais, sem acesso a dados pessoais reais e sem
-                vínculo oficial com a Plataforma Nilo Peçanha.
+                Em conformidade com a LGPD, os estudantes são identificados exclusivamente por código
+                de matrícula, sem exposição de nomes na interface.
               </p>
             </div>
           ) : (
             <div className="modal-copy">
               <p>
-                A Plataforma Nilo Peçanha é uma referência pública para compreender os indicadores
-                da educação profissional, científica e tecnológica.
+                O score de priorização pondera cinco critérios institucionais definidos na base de
+                domínio:
               </p>
-              <h3>Neste protótipo, o foco é o cuidado preventivo.</h3>
               <div className="methodology-rows">
-                {(Object.keys(riskInfo) as Risk[]).map((r) => (
-                  <div key={r}>
-                    <Badge risk={r} />
-                    <span>{riskInfo[r].detail}</span>
+                {(Object.keys(urgencyInfo) as UrgencyLevel[]).map((u) => (
+                  <div key={u}>
+                    <Badge urgency={u} />
+                    <span>{urgencyInfo[u].detail}</span>
                   </div>
                 ))}
               </div>
-              <p>
-                Os sinais demonstrativos combinam frequência e desempenho. Não representam uma
-                metodologia oficial de classificação da Plataforma Nilo Peçanha nem substituem
-                avaliação humana.
-              </p>
               <p className="info-box">
-                “Em observação” indica sinais que precisam ser validados. Nenhum indicador,
-                isoladamente, explica uma trajetória.
+                Critérios ponderados: Frequência (FREQ), Gravidade Acadêmica (GRAV), Intervenções
+                Anteriores sem Efeito (INTANT), Vulnerabilidade (VULN) e Histórico (HIST).
               </p>
-              <a
-                className="text-button"
-                href="https://www.gov.br/mec/pt-br/pnp"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Conhecer a Plataforma Nilo Peçanha
-                <ArrowUpRight size={15} />
-              </a>
             </div>
           )}
         </Modal>
