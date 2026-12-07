@@ -1,174 +1,202 @@
-export type Grade = {
-  subject: "Matemática" | "Física";
-  assessment1: number;
-  assessment2: number | null;
+export type GradeBimestre = {
+  disciplineCode: string;
+  subject: string;
+  b1: number | null;
+  b2: number | null;
+  b3: number | null;
+  b4: number | null;
+  frequencyPct: number;
+  status: string;
+};
+
+export type CriterionContribution = {
+  code: string;
+  name: string;
+  score: number; // 0 a 100
+  weight: number; // ex: 0.30
+  contribution: number; // score * weight
 };
 
 export type StudentEvidence = {
+  studentId: string;
+  score: number;
+  urgencyLevel: "Crítica" | "Alta" | "Atenção";
   explanation: string;
   nextStep: string;
-  grades: Grade[];
-  attendance: { attended: number; scheduled: number; previousFrequency: number };
-  pending: { subject: string; activity: string; due: string }[];
-  contact: { date: string; outcome: string; summary: string };
-  validationNote?: string;
+  grades: GradeBimestre[];
+  criteria: CriterionContribution[];
+  attendance: {
+    overallFrequencyPct: number;
+    previousSituationsCount: number;
+  };
+  lastContact: {
+    date: string;
+    outcome: string;
+    summary: string;
+  };
 };
 
-// Critérios e registros exclusivamente ilustrativos, sem integração com o diário oficial.
-export const DEMO_PASSING_GRADE = 6;
-export const DEMO_MIN_FREQUENCY = 75;
-export const averageGrade = (grade: Grade) =>
-  grade.assessment2 === null ? null : (grade.assessment1 + grade.assessment2) / 2;
+export const PASSING_GRADE = 6.0;
+export const MIN_FREQUENCY = 75.0;
 
-export const studentEvidence: Record<string, StudentEvidence> = {
-  "0241": {
+export const calculatePartialAverage = (grade: GradeBimestre): number | null => {
+  const validGrades = [grade.b1, grade.b2, grade.b3, grade.b4].filter(
+    (n): n is number => n !== null && n !== undefined
+  );
+  if (validGrades.length === 0) return null;
+  const sum = validGrades.reduce((acc, curr) => acc + curr, 0);
+  return Number((sum / validGrades.length).toFixed(1));
+};
+
+// Dados de fallback para visualização enquanto a API Java não está conectada
+export const mockStudentEvidence: Record<string, StudentEvidence> = {
+  "202500241": {
+    studentId: "202500241",
+    score: 78.5,
+    urgencyLevel: "Crítica",
     explanation:
-      "A frequência recente de 62% está abaixo da referência demonstrativa de 75%. Foram registradas 19 faltas em 50 aulas, além de três atividades não entregues.",
+      "Score de priorização em 78,5 pontos (faixa Crítica). Frequência geral em 62% e queda de rendimento em disciplinas do núcleo básico e técnico.",
     nextStep:
-      "Priorizar a escuta para compreender as faltas e combinar a retomada das atividades, sem presumir suas causas.",
+      "Realizar contato com a família (INT-07) e encaminhar para acompanhamento pedagógico individual (INT-06).",
     grades: [
-      { subject: "Matemática", assessment1: 6.5, assessment2: 6 },
-      { subject: "Física", assessment1: 7, assessment2: 6 },
+      {
+        disciplineCode: "1042MAT",
+        subject: "Matemática",
+        b1: 5.5,
+        b2: 4.5,
+        b3: null,
+        b4: null,
+        frequencyPct: 60.0,
+        status: "Em curso",
+      },
+      {
+        disciplineCode: "1042FIS",
+        subject: "Física",
+        b1: 6.0,
+        b2: 5.0,
+        b3: null,
+        b4: null,
+        frequencyPct: 64.0,
+        status: "Em curso",
+      },
+      {
+        disciplineCode: "1042POO",
+        subject: "Programação Orientada a Objetos",
+        b1: 6.5,
+        b2: 5.5,
+        b3: null,
+        b4: null,
+        frequencyPct: 62.0,
+        status: "Em curso",
+      },
     ],
-    attendance: { attended: 31, scheduled: 50, previousFrequency: 80 },
-    pending: [
-      { subject: "Matemática", activity: "Lista de funções", due: "02 out." },
-      { subject: "Matemática", activity: "Resolução de problemas", due: "05 out." },
-      { subject: "Física", activity: "Relatório de movimento", due: "06 out." },
+    criteria: [
+      { code: "FREQ", name: "Frequência", score: 90, weight: 0.375, contribution: 33.75 },
+      { code: "GRAV", name: "Gravidade acadêmica", score: 75, weight: 0.3125, contribution: 23.44 },
+      { code: "VULN", name: "Vulnerabilidade", score: 65, weight: 0.1875, contribution: 12.19 },
+      { code: "HIST", name: "Histórico", score: 73, weight: 0.125, contribution: 9.12 },
     ],
-    contact: {
+    attendance: {
+      overallFrequencyPct: 62.0,
+      previousSituationsCount: 0,
+    },
+    lastContact: {
       date: "07 out.",
-      outcome: "Sem retorno",
-      summary: "Tentativa pelo canal institucional, ainda sem resposta. Primeira escuta pendente.",
+      outcome: "Em andamento",
+      summary: "Tentativa pelo canal institucional realizada pelo Setor pedagógico.",
     },
   },
-  "0318": {
+  "202500318": {
+    studentId: "202500318",
+    score: 68.0,
+    urgencyLevel: "Alta",
     explanation:
-      "A média parcial de Matemática é 4,0, abaixo da referência demonstrativa de 6,0. Em Física, a média é 7,0. A frequência de 68% é um sinal adicional de atenção.",
+      "Score de priorização em 68,0 pontos (faixa Alta). Baixo rendimento concentrado em Matemática e Circuitos Elétricos I.",
     nextStep:
-      "No acolhimento agendado, investigar as dificuldades em Matemática e pactuar apoio à aprendizagem e à frequência.",
+      "Encaminhar para Monitoria da disciplina (INT-02) e Nivelamento em Matemática/Física (INT-04).",
     grades: [
-      { subject: "Matemática", assessment1: 3.5, assessment2: 4.5 },
-      { subject: "Física", assessment1: 6.5, assessment2: 7.5 },
+      {
+        disciplineCode: "1011MAT",
+        subject: "Matemática",
+        b1: 3.5,
+        b2: 4.5,
+        b3: null,
+        b4: null,
+        frequencyPct: 72.0,
+        status: "Em curso",
+      },
+      {
+        disciplineCode: "1011FIS",
+        subject: "Física",
+        b1: 6.5,
+        b2: 7.0,
+        b3: null,
+        b4: null,
+        frequencyPct: 76.0,
+        status: "Em curso",
+      },
     ],
-    attendance: { attended: 34, scheduled: 50, previousFrequency: 76 },
-    pending: [{ subject: "Matemática", activity: "Lista de equações", due: "05 out." }],
-    contact: {
+    criteria: [
+      { code: "FREQ", name: "Frequência", score: 60, weight: 0.3, contribution: 18.0 },
+      { code: "GRAV", name: "Gravidade acadêmica", score: 85, weight: 0.25, contribution: 21.25 },
+      { code: "INTANT", name: "Intervenções anteriores sem efeito", score: 70, weight: 0.2, contribution: 14.0 },
+      { code: "VULN", name: "Vulnerabilidade", score: 55, weight: 0.15, contribution: 8.25 },
+      { code: "HIST", name: "Histórico", score: 65, weight: 0.1, contribution: 6.5 },
+    ],
+    attendance: {
+      overallFrequencyPct: 74.0,
+      previousSituationsCount: 1,
+    },
+    lastContact: {
       date: "08 out.",
-      outcome: "Acolhimento agendado",
-      summary: "Estudante confirmou uma conversa de acolhimento para 12 out., às 09h00.",
+      outcome: "Em andamento",
+      summary: "Acolhimento agendado com Pedagogia / coordenação.",
     },
   },
-  "0187": {
+  "202500187": {
+    studentId: "202500187",
+    score: 41.5,
+    urgencyLevel: "Atenção",
     explanation:
-      "A média parcial de Física é 4,5, abaixo da referência demonstrativa de 6,0. A média de Matemática é 7,0; o sinal de baixo rendimento se refere especificamente à Física.",
+      "Score de priorização em 41,5 pontos (faixa Atenção). Frequência estável, mas com sinal de alerta em Química Geral.",
     nextStep:
-      "Revisar as avaliações de Física com a estudante e combinar participação na monitoria e recuperação das atividades.",
+      "Acompanhar evolução no próximo bimestre via plantão do professor (INT-03).",
     grades: [
-      { subject: "Matemática", assessment1: 7.5, assessment2: 6.5 },
-      { subject: "Física", assessment1: 4, assessment2: 5 },
+      {
+        disciplineCode: "1051QGE",
+        subject: "Química Geral",
+        b1: 5.5,
+        b2: 5.0,
+        b3: null,
+        b4: null,
+        frequencyPct: 86.0,
+        status: "Em curso",
+      },
+      {
+        disciplineCode: "1051MAT",
+        subject: "Matemática",
+        b1: 7.5,
+        b2: 7.0,
+        b3: null,
+        b4: null,
+        frequencyPct: 90.0,
+        status: "Em curso",
+      },
     ],
-    attendance: { attended: 39, scheduled: 50, previousFrequency: 82 },
-    pending: [
-      { subject: "Física", activity: "Exercícios de dinâmica", due: "03 out." },
-      { subject: "Física", activity: "Relatório de laboratório", due: "06 out." },
+    criteria: [
+      { code: "FREQ", name: "Frequência", score: 30, weight: 0.375, contribution: 11.25 },
+      { code: "GRAV", name: "Gravidade acadêmica", score: 55, weight: 0.3125, contribution: 17.19 },
+      { code: "VULN", name: "Vulnerabilidade", score: 40, weight: 0.1875, contribution: 7.5 },
+      { code: "HIST", name: "Histórico", score: 44, weight: 0.125, contribution: 5.56 },
     ],
-    contact: {
-      date: "08 out.",
-      outcome: "Em acompanhamento",
-      summary:
-        "Escuta inicial realizada; combinada uma revisão das dificuldades em Física com a equipe.",
+    attendance: {
+      overallFrequencyPct: 88.0,
+      previousSituationsCount: 0,
     },
-  },
-  "0425": {
-    explanation:
-      "A frequência passou de 96% na janela anterior para 84% nos últimos 30 dias: queda de 12 pontos percentuais. As médias das disciplinas estão acima da referência demonstrativa de 6,0.",
-    nextStep:
-      "Validar a mudança de frequência com o estudante e revisar os registros em sete dias, antes de confirmar um risco.",
-    grades: [
-      { subject: "Matemática", assessment1: 7, assessment2: 7.5 },
-      { subject: "Física", assessment1: 6.5, assessment2: 7 },
-    ],
-    attendance: { attended: 42, scheduled: 50, previousFrequency: 96 },
-    pending: [],
-    contact: {
-      date: "08 out.",
-      outcome: "Revisão programada",
-      summary: "Enviado convite para escuta; revisão dos sinais prevista em sete dias.",
-    },
-    validationNote:
-      "Mudança de frequência em observação. O registro não confirma evasão nem explica a causa das ausências.",
-  },
-  "0206": {
-    explanation:
-      "As médias parciais de Matemática e Física são 4,5, ambas abaixo da referência demonstrativa de 6,0. O sinal envolve as duas disciplinas críticas.",
-    nextStep:
-      "Construir um plano de apoio pedagógico em Matemática e Física e revisar as possibilidades de retomada com a estudante.",
-    grades: [
-      { subject: "Matemática", assessment1: 4, assessment2: 5 },
-      { subject: "Física", assessment1: 5, assessment2: 4 },
-    ],
-    attendance: { attended: 38, scheduled: 50, previousFrequency: 80 },
-    pending: [{ subject: "Física", activity: "Estudo orientado de energia", due: "06 out." }],
-    contact: {
-      date: "08 out.",
-      outcome: "Apoio pedagógico",
-      summary:
-        "Encaminhamento combinado para apoio nas duas disciplinas; acompanhamento pela coordenação.",
-    },
-  },
-  "0354": {
-    explanation:
-      "A segunda avaliação de Física ainda está sem lançamento. Não é possível calcular a média parcial dessa disciplina; a pendência é um sinal de dado a validar, não uma nota zero.",
-    nextStep:
-      "Confirmar com o docente se há atraso de lançamento ou atividade pendente antes de decidir qualquer encaminhamento.",
-    grades: [
-      { subject: "Matemática", assessment1: 7, assessment2: 7 },
-      { subject: "Física", assessment1: 7, assessment2: null },
-    ],
-    attendance: { attended: 43, scheduled: 50, previousFrequency: 88 },
-    pending: [],
-    contact: {
-      date: "08 out.",
-      outcome: "Aguardando validação",
-      summary:
-        "Solicitada conferência do lançamento da avaliação de Física junto à equipe docente.",
-    },
-    validationNote:
-      "Não há confirmação de baixo rendimento em Física. Ausência de lançamento não deve ser tratada como reprovação ou falta de entrega.",
-  },
-  "0162": {
-    explanation:
-      "A frequência é de 94%, as médias parciais de Matemática e Física estão acima de 6,0 e não há atividades pendentes. Não há alertas recentes na amostra.",
-    nextStep:
-      "Manter o monitoramento regular e os canais de acolhimento disponíveis, sem intervenção prioritária indicada pelos registros.",
-    grades: [
-      { subject: "Matemática", assessment1: 8, assessment2: 8.5 },
-      { subject: "Física", assessment1: 7.5, assessment2: 8.5 },
-    ],
-    attendance: { attended: 47, scheduled: 50, previousFrequency: 94 },
-    pending: [],
-    contact: {
+    lastContact: {
       date: "06 out.",
-      outcome: "Monitoramento regular",
-      summary: "Revisão de rotina concluída, sem necessidade de contato prioritário.",
-    },
-  },
-  "0289": {
-    explanation:
-      "A frequência é de 96%, as médias parciais de Matemática e Física estão acima de 6,0 e não há atividades pendentes. Os registros sustentam o monitoramento regular.",
-    nextStep:
-      "Continuar o acompanhamento de rotina e reavaliar caso surjam novos sinais ou uma solicitação de apoio.",
-    grades: [
-      { subject: "Matemática", assessment1: 8.5, assessment2: 9 },
-      { subject: "Física", assessment1: 8, assessment2: 9 },
-    ],
-    attendance: { attended: 48, scheduled: 50, previousFrequency: 96 },
-    pending: [],
-    contact: {
-      date: "06 out.",
-      outcome: "Monitoramento regular",
-      summary: "Revisão de rotina sem alertas acadêmicos ou pendências de atividades.",
+      outcome: "Concluído",
+      summary: "Orientação inicial registrada pelo Docente da área.",
     },
   },
 };
