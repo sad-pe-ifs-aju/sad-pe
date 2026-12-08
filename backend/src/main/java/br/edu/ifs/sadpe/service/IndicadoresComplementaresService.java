@@ -46,10 +46,6 @@ public class IndicadoresComplementaresService {
     this.repository = repository;
   }
 
-  /**
-   * As três consultas rodam na mesma transação somente leitura, para que ano/bimestre, cobertura
-   * e médias venham do mesmo instante (no MySQL/InnoDB, snapshot REPEATABLE READ).
-   */
   @Transactional(readOnly = true)
   public IndicadoresComplementaresResponse buscar() {
     CabecalhoFila cabecalho = repository.buscarCabecalhoFila();
@@ -69,7 +65,6 @@ public class IndicadoresComplementaresService {
     long comDados = frequenciasPorEstudante.size();
 
     if (comDados > naFila) {
-      // Dado inconsistente: melhor falhar (HTTP 500) do que devolver cobertura acima de 100%.
       throw new IllegalStateException(
           "Há mais estudantes com frequência (" + comDados + ") do que na fila (" + naFila + ")");
     }
@@ -100,7 +95,6 @@ public class IndicadoresComplementaresService {
   }
 
   static Atendimentos consolidarAtendimentos(List<ContagemAtendimento> contagens) {
-    // Começa com as categorias conhecidas zeradas: base vazia devolve zeros, não lista vazia.
     Map<String, Long> porSituacao = new LinkedHashMap<>();
     porSituacao.put(SITUACAO_EM_ANDAMENTO, 0L);
     porSituacao.put(SITUACAO_CONCLUIDO, 0L);
@@ -131,7 +125,7 @@ public class IndicadoresComplementaresService {
 
     long denominador = comMelhora + semMelhora;
     BigDecimal taxa = denominador == 0
-        ? null // sem base de cálculo: nunca 0%
+        ? null 
         : BigDecimal.valueOf(comMelhora).multiply(CEM)
             .divide(BigDecimal.valueOf(denominador), 2, RoundingMode.HALF_UP);
 

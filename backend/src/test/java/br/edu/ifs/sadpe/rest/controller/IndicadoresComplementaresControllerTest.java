@@ -17,10 +17,8 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-/** Sem Spring context e sem banco: o repositório é substituído por dados sintéticos. */
 class IndicadoresComplementaresControllerTest {
 
-  /** Repositório falso (null no JdbcClient: nenhum método real é chamado). */
   private static class RepositorioFalso extends IndicadoresComplementaresRepository {
     CabecalhoFila cabecalho = new CabecalhoFila(null, null, 0);
     List<BigDecimal> frequencias = List.of();

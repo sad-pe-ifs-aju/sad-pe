@@ -12,14 +12,10 @@ import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Dados sintéticos: nenhum valor aqui vem de aluno real. */
 class IndicadoresComplementaresServiceTest {
-
-  // ---------- Frequência da fila atual ----------
 
   @Test
   void frequencia_mediaSimplesDosEstudantesECobertura() {
-    // 4 na fila, 3 com dados: (90 + 80 + 100) / 3 = 90,00 ; cobertura 3/4 = 75,00%
     var cab = new CabecalhoFila(2026, 3, 4);
     var freq = List.of(new BigDecimal("90.0"), new BigDecimal("80.0"), new BigDecimal("100.0"));
 
@@ -67,7 +63,7 @@ class IndicadoresComplementaresServiceTest {
 
     assertThat(r.estudantesNaFila()).isEqualTo(5);
     assertThat(r.estudantesComDados()).isZero();
-    assertThat(r.frequenciaPonderadaMediaPct()).isNull(); // não é 0%
+    assertThat(r.frequenciaPonderadaMediaPct()).isNull(); 
     assertThat(r.coberturaPct()).isEqualByComparingTo("0.00");
   }
 
@@ -79,8 +75,6 @@ class IndicadoresComplementaresServiceTest {
     assertThatThrownBy(() -> IndicadoresComplementaresService.consolidarFrequencia(cab, freq))
         .isInstanceOf(IllegalStateException.class);
   }
-
-  // ---------- Atendimentos ----------
 
   @Test
   void atendimentos_semRegistros_zerosETaxaNula() {
@@ -96,7 +90,7 @@ class IndicadoresComplementaresServiceTest {
         new Contagem("Com melhora", 0),
         new Contagem("Sem melhora", 0));
     assertThat(r.taxaMelhora().denominador()).isZero();
-    assertThat(r.taxaMelhora().taxaPct()).isNull(); // nunca 0% sem base
+    assertThat(r.taxaMelhora().taxaPct()).isNull(); 
   }
 
   @Test
@@ -115,11 +109,11 @@ class IndicadoresComplementaresServiceTest {
   @Test
   void atendimentos_taxaConsideraSomenteConcluidosAvaliados() {
     var contagens = List.of(
-        new ContagemAtendimento("Cancelado", "Com melhora", 10),   // ignorado na taxa
+        new ContagemAtendimento("Cancelado", "Com melhora", 10),   
         new ContagemAtendimento("Concluído", "Com melhora", 3),
-        new ContagemAtendimento("Concluído", "Não avaliado", 5),   // fora do denominador
+        new ContagemAtendimento("Concluído", "Não avaliado", 5),   
         new ContagemAtendimento("Concluído", "Sem melhora", 1),
-        new ContagemAtendimento("Em andamento", "Sem melhora", 7)); // ignorado na taxa
+        new ContagemAtendimento("Em andamento", "Sem melhora", 7));
 
     Atendimentos r = IndicadoresComplementaresService.consolidarAtendimentos(contagens);
 

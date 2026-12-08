@@ -5,15 +5,12 @@ import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** Consultas somente de leitura para {@code GET /api/indicadores/complementares}. */
 @Repository
 public class IndicadoresComplementaresRepository {
 
-  /** Cabeçalho da execução atual. Com fila vazia: ano e bimestre {@code null}, total 0. */
   public record CabecalhoFila(Integer anoLetivo, Integer bimestre, long estudantesNaFila) {
   }
 
-  /** Quantidade de atendimentos para um par (situação, resultado). */
   public record ContagemAtendimento(String situacao, String resultado, long total) {
   }
 
@@ -23,10 +20,6 @@ public class IndicadoresComplementaresRepository {
     this.jdbcClient = jdbcClient;
   }
 
-  /**
-   * {@code vw_fila_atual} já devolve somente a execução mais recente; por isso todas as linhas têm
-   * o mesmo ano letivo e bimestre. COUNT(DISTINCT) protege contra linhas repetidas por aluno.
-   */
   public CabecalhoFila buscarCabecalhoFila() {
     return jdbcClient.sql("""
         SELECT MAX(ano_letivo)            AS ano_letivo,
@@ -41,14 +34,6 @@ public class IndicadoresComplementaresRepository {
         .single();
   }
 
-  /**
-   * Frequência ponderada por carga horária de cada estudante da fila atual, considerando as
-   * notas da matrícula do mesmo {@code ano_letivo} da execução. Só entram frequências não nulas
-   * em disciplinas com carga horária positiva; estudante sem nenhuma linha válida não aparece
-   * (não vira 0).
-   *
-   * <p>Não devolve identificador de aluno: só os valores, para o cálculo da média.
-   */
   public List<BigDecimal> buscarFrequenciaPonderadaPorEstudante() {
     return jdbcClient.sql("""
         SELECT SUM(n.frequencia_pct * d.carga_horaria) / SUM(d.carga_horaria)
@@ -66,7 +51,6 @@ public class IndicadoresComplementaresRepository {
         .list();
   }
 
-  /** Cruzamento situação x resultado de todos os atendimentos. Não lê a coluna observação. */
   public List<ContagemAtendimento> contarAtendimentosPorSituacaoEResultado() {
     return jdbcClient.sql("""
         SELECT s.nome AS situacao, r.nome AS resultado, COUNT(*) AS total
