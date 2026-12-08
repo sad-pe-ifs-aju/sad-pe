@@ -43,26 +43,11 @@ import {
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { StudentSignals } from "./components/StudentSignals";
-import { mockStudentEvidence } from "./student-evidence";
-import type { StudentEvidence } from "./student-evidence";
-import {
-  COURSES_LIST,
-  EXECUTOR_ROLES,
-  FALLBACK_STUDENTS,
-  INTERVENTION_CATALOG,
-  createAtendimento,
-  fetchFilaAtual,
-  fetchStudentEvidence,
-} from "./services/api";
-import type {
-  AttendanceRecord,
-  StudentRow,
-  UrgencyLevel,
-} from "./services/api";
+import { fetchFilaAtual } from "./services/api";
+import type { FilaAtualItem, UrgencyLevel } from "./services/api";
 
 type Page = "welcome" | "login" | "overview" | "risks" | "student" | "reports";
-type SortKey = "priority" | "id" | "course" | "urgency" | "frequency" | "executorRole";
+type SortKey = "priority" | "id" | "course" | "urgency";
 type StudentSort = { key: SortKey; direction: "asc" | "desc" };
 
 const sortOptions: { value: string; label: string; sort: StudentSort }[] = [
@@ -93,21 +78,6 @@ const sortOptions: { value: string; label: string; sort: StudentSort }[] = [
     label: "Nível · Atenção primeiro",
     sort: { key: "urgency", direction: "desc" },
   },
-  {
-    value: "frequency-desc",
-    label: "Frequência · maior para menor",
-    sort: { key: "frequency", direction: "desc" },
-  },
-  {
-    value: "frequency-asc",
-    label: "Frequência · menor para maior",
-    sort: { key: "frequency", direction: "asc" },
-  },
-  {
-    value: "executorRole-asc",
-    label: "Setor executor · A a Z",
-    sort: { key: "executorRole", direction: "asc" },
-  },
 ];
 
 const studentCollator = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
@@ -115,11 +85,11 @@ const urgencyPriority: Record<UrgencyLevel, number> = { Crítica: 0, Alta: 1, At
 
 const urgencyInfo: Record<
   UrgencyLevel,
-  { count: number; color: string; icon: LucideIcon; detail: string }
+  { color: string; icon: LucideIcon; detail: string }
 > = {
-  Crítica: { count: 86, color: "red", icon: TriangleAlert, detail: "Contato e escuta prioritários" },
-  Alta: { count: 174, color: "amber", icon: CircleAlert, detail: "Acompanhamento próximo" },
-  Atenção: { count: 988, color: "blue", icon: Eye, detail: "Monitoramento e prevenção" },
+  Crítica: { color: "red", icon: TriangleAlert, detail: "Contato e escuta prioritários" },
+  Alta: { color: "amber", icon: CircleAlert, detail: "Acompanhamento próximo" },
+  Atenção: { color: "blue", icon: Eye, detail: "Monitoramento e prevenção" },
 };
 
 const formatUrgency = (urgency: UrgencyLevel) => `Urgência ${urgency.toLowerCase()}`;
@@ -376,120 +346,6 @@ function Modal({
   );
 }
 
-function MonthlyChart({ month, onSelect }: { month: number; onSelect: (value: number) => void }) {
-  const frequency = [82, 84, 83, 88, 90, 92];
-  const interventions = [18, 25, 32, 42, 46, 50];
-  const x = (i: number) => 45 + i * 113;
-  const y = (value: number) => 140 - value * 1.15;
-  const points = (values: number[], start: number, end: number) =>
-    values
-      .slice(start, end)
-      .map((value, i) => `${x(i + start)},${y(value)}`)
-      .join(" ");
-  return (
-    <div className="line-chart">
-      <svg
-        viewBox="0 0 650 180"
-        role="group"
-        aria-label="Evolução bimestral da frequência em percentual e do número de intervenções"
-      >
-        <defs>
-          <linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="#4c9b80" stopOpacity=".14" />
-            <stop offset="100%" stopColor="#4c9b80" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {[100, 75, 50, 25, 0].map((value) => (
-          <g key={value}>
-            <line
-              x1="35"
-              y1={y(value)}
-              x2="625"
-              y2={y(value)}
-              stroke="#eaf0ed"
-              strokeDasharray="3 4"
-            />
-            <text x="2" y={y(value) + 4}>
-              {value}
-            </text>
-          </g>
-        ))}
-        <polygon points={`${points(frequency, 0, 6)} 610,140 45,140`} fill="url(#chartFill)" />
-        <polyline
-          points={points(frequency, 0, 4)}
-          fill="none"
-          stroke="#35846d"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-        <polyline
-          points={points(frequency, 3, 6)}
-          fill="none"
-          stroke="#35846d"
-          strokeWidth="2"
-          strokeDasharray="5 5"
-        />
-        <polyline
-          points={points(interventions, 0, 4)}
-          fill="none"
-          stroke="#daa34d"
-          strokeWidth="2.5"
-          strokeLinejoin="round"
-        />
-        <polyline
-          points={points(interventions, 3, 6)}
-          fill="none"
-          stroke="#daa34d"
-          strokeWidth="2"
-          strokeDasharray="5 5"
-        />
-        {["Jul", "Ago", "Set", "Out", "Nov*", "Dez*"].map((m, i) => (
-          <g
-            key={m}
-            role="button"
-            tabIndex={0}
-            aria-label={`${m}: frequência ${frequency[i]}%, ${interventions[i]} intervenções`}
-            onClick={() => onSelect(i)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onSelect(i);
-              }
-            }}
-            className="month-point"
-          >
-            <rect x={x(i) - 16} y="12" width="35" height="148" fill="transparent" />
-            <circle
-              cx={x(i)}
-              cy={y(frequency[i])}
-              r={month === i ? 6 : 3}
-              fill="#fff"
-              stroke="#35846d"
-              strokeWidth="2.5"
-            />
-            <circle
-              cx={x(i)}
-              cy={y(interventions[i])}
-              r={month === i ? 4 : 2}
-              fill="#fff"
-              stroke="#daa34d"
-              strokeWidth="2"
-            />
-            <text
-              x={x(i)}
-              y="170"
-              textAnchor="middle"
-              className={month === i ? "selected-month" : ""}
-            >
-              {m}
-            </text>
-          </g>
-        ))}
-      </svg>
-    </div>
-  );
-}
-
 function ExportMenu({
   data,
   report = false,
@@ -621,36 +477,41 @@ export default function App() {
   const [menu, setMenu] = useState<"profile" | "notifications" | null>(null);
   const [modal, setModal] = useState<string | null>(null);
   const [toast, setToast] = useState("");
-  const [period, setPeriod] = useState("2026 · 1º Bimestre");
+  const [period, setPeriod] = useState("Período informado pela execução");
   const [urgencyFilter, setUrgencyFilter] = useState<string>("all");
   const [course, setCourse] = useState("all");
-  const [executorRole, setExecutorRole] = useState("all");
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("all");
   const [showResults, setShowResults] = useState(false);
   const [sort, setSort] = useState<StudentSort>({ key: "priority", direction: "asc" });
 
-  // Estado conectado à API (com fallback inicial)
-  const [students, setStudents] = useState<StudentRow[]>(FALLBACK_STUDENTS);
-  const [student, setStudent] = useState<StudentRow>(FALLBACK_STUDENTS[0]);
-  const [evidence, setEvidence] = useState<StudentEvidence>(
-    mockStudentEvidence[FALLBACK_STUDENTS[0].id],
-  );
+  const [students, setStudents] = useState<FilaAtualItem[]>([]);
+  const [queueError, setQueueError] = useState("");
+  const [queueLoading, setQueueLoading] = useState(true);
 
   useEffect(() => {
-    fetchFilaAtual().then((data) => {
-      if (data && data.length > 0) {
+    let active = true;
+    fetchFilaAtual()
+      .then((data) => {
+        if (!active) return;
         setStudents(data);
-        setStudent(data[0]);
-      }
-    });
+        if (data[0]) {
+          setPeriod(`${data[0].academicYear} · ${data[0].bimester}º Bimestre`);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setQueueError(
+          error instanceof Error ? error.message : "Não foi possível carregar a fila atual.",
+        );
+      })
+      .finally(() => {
+        if (active) setQueueLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
-
-  useEffect(() => {
-    fetchStudentEvidence(student.id).then((ev) => {
-      if (ev) setEvidence(ev);
-    });
-  }, [student.id]);
 
   function sortByColumn(column: Exclude<SortKey, "priority">) {
     setSort((previous) => ({
@@ -660,30 +521,12 @@ export default function App() {
           ? previous.direction === "asc"
             ? "desc"
             : "asc"
-          : column === "frequency"
-            ? "desc"
-            : "asc",
+          : "asc",
     }));
   }
 
-  const [cases, setCases] = useState<
-    Record<
-      string,
-      {
-        attendances: AttendanceRecord[];
-        records: { title: string; text: string; date: string }[];
-      }
-    >
-  >({});
-  const [recordText, setRecordText] = useState("");
   const [chartUrgency, setChartUrgency] = useState<UrgencyLevel | null>(null);
   const [selectedCourse, setSelectedCourse] = useState<string | null>(null);
-  const [month, setMonth] = useState(3);
-  const [notificationRead, setNotificationRead] = useState(false);
-
-  // Estado do modal de nova intervenção (vinculado à tabela intervencoes)
-  const [selectedInterventionId, setSelectedInterventionId] = useState<number>(1);
-  const [newNotes, setNewNotes] = useState("");
 
   const toastTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   function notify(text: string) {
@@ -696,10 +539,13 @@ export default function App() {
     setMenu(null);
     window.scrollTo({ top: 0, behavior: "instant" });
   }
-  function openStudent(item: StudentRow) {
-    setStudent(item);
-    setRecordText("");
-    navigate("student");
+  function showStudentInQueue(item: FilaAtualItem) {
+    setSearch(item.id);
+    setTab("all");
+    setUrgencyFilter("all");
+    setCourse("all");
+    setShowResults(true);
+    navigate("risks");
   }
   function filterUrgency(value: string) {
     setUrgencyFilter(value);
@@ -708,53 +554,11 @@ export default function App() {
     navigate("risks");
   }
 
-  const currentCase = cases[student.id] || {
-    attendances: [
-      {
-        id: 101,
-        interventionCode: "INT-07",
-        interventionName: "Contato com a família",
-        executorRole: student.executorRole,
-        status: "Em andamento",
-        result: "Não avaliado",
-        startDate: "08 out. 2026",
-        notes: evidence.lastContact.summary,
-      },
-      {
-        id: 102,
-        interventionCode: "INT-06",
-        interventionName: "Acompanhamento pedagógico individual",
-        executorRole: "Setor pedagógico",
-        status: "Em andamento",
-        result: "Não avaliado",
-        startDate: "09 out. 2026",
-        notes: "Escuta inicial agendada com a equipe técnica.",
-      },
-    ],
-    records: [
-      {
-        title: "Atendimento registrado",
-        text: evidence.lastContact.summary,
-        date: evidence.lastContact.date,
-      },
-      {
-        title: "Priorização calculada",
-        text: evidence.explanation,
-        date: "06 out. 2026",
-      },
-    ],
-  };
-
-  function updateCase(value: typeof currentCase) {
-    setCases((prev) => ({ ...prev, [student.id]: value }));
-  }
-
   const filtered = students
     .filter(
       (s) =>
         (urgencyFilter === "all" || s.urgency === urgencyFilter) &&
         (course === "all" || s.course === course) &&
-        (executorRole === "all" || s.executorRole === executorRole) &&
         (s.id.toLowerCase().includes(search.toLowerCase()) ||
           s.course.toLowerCase().includes(search.toLowerCase())) &&
         (tab === "all" ||
@@ -768,16 +572,12 @@ export default function App() {
           comparison = studentCollator.compare(a.id, b.id);
           break;
         case "course":
-          comparison = studentCollator.compare(a.course, b.course) || a.year - b.year;
+          comparison =
+            studentCollator.compare(a.course, b.course) ||
+            (a.year ?? 0) - (b.year ?? 0);
           break;
         case "urgency":
           comparison = urgencyPriority[a.urgency] - urgencyPriority[b.urgency];
-          break;
-        case "executorRole":
-          comparison = studentCollator.compare(a.executorRole, b.executorRole);
-          break;
-        case "frequency":
-          comparison = a.frequency - b.frequency;
           break;
         case "priority":
           comparison = b.score - a.score;
@@ -789,88 +589,42 @@ export default function App() {
       );
     });
 
-  const exportData = (items: StudentRow[]) =>
+  const exportData = (items: FilaAtualItem[]) =>
     items.map((s) => ({
       Identificador: `Estudante #${s.id}`,
       Curso: s.course,
-      Série: `${s.year}º ano`,
+      Série: s.year === null ? "Não informada" : `${s.year}º ano`,
       Score: s.score,
       Urgência: formatUrgency(s.urgency),
-      Frequência: `${s.frequency}%`,
-      SetorExecutor: s.executorRole,
+      Posição: s.position,
+      AnoLetivo: s.academicYear,
+      Bimestre: s.bimester,
     }));
-
-  async function saveAttendance(e: FormEvent) {
-    e.preventDefault();
-    const catalogItem =
-      INTERVENTION_CATALOG.find((item) => item.id === selectedInterventionId) ||
-      INTERVENTION_CATALOG[0];
-
-    await createAtendimento({
-      idAluno: student.id,
-      idIntervencao: catalogItem.id,
-      observacao: newNotes,
-    });
-
-    updateCase({
-      ...currentCase,
-      attendances: [
-        ...currentCase.attendances,
-        {
-          id: Date.now(),
-          interventionCode: catalogItem.code,
-          interventionName: catalogItem.name,
-          executorRole: catalogItem.executorRole,
-          status: "Em andamento",
-          result: "Não avaliado",
-          startDate: new Date().toLocaleDateString("pt-BR", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          }),
-          notes: newNotes || catalogItem.triggerDescription,
-        },
-      ],
-    });
-    setNewNotes("");
-    setModal(null);
-    notify(`Intervenção ${catalogItem.code} vinculada ao estudante #${student.id}.`);
-  }
-
-  function saveRecord(e: FormEvent) {
-    e.preventDefault();
-    if (!recordText.trim()) return;
-    updateCase({
-      ...currentCase,
-      records: [
-        {
-          title: "Registro de acompanhamento",
-          text: recordText.trim(),
-          date: "Agora · Equipe técnica",
-        },
-        ...currentCase.records,
-      ],
-    });
-    setRecordText("");
-    notify("Observação registrada no histórico do estudante.");
-  }
 
   const isAnalysis = page === "overview" || page === "reports";
   const priorityStudents = students.filter((s) => s.urgency === "Crítica" || s.urgency === "Alta");
+  const urgencyCounts = {
+    Crítica: students.filter((s) => s.urgency === "Crítica").length,
+    Alta: students.filter((s) => s.urgency === "Alta").length,
+    Atenção: students.filter((s) => s.urgency === "Atenção").length,
+  };
+  const totalStudents = students.length;
+  const studentsByCourse = students.reduce<Record<string, number>>((counts, item) => {
+    counts[item.course] = (counts[item.course] ?? 0) + 1;
+    return counts;
+  }, {});
+  const courses = Object.keys(studentsByCourse).sort((a, b) => studentCollator.compare(a, b));
+  const courseCount = Object.keys(studentsByCourse).length;
+  const maxCourseCount = Math.max(1, ...Object.values(studentsByCourse));
 
   function openPriorities() {
     setTab("contact");
     setUrgencyFilter("all");
     setCourse("all");
-    setExecutorRole("all");
     setSearch("");
     setShowResults(true);
     navigate("risks");
   }
-
-  const selectedCatalogItem =
-    INTERVENTION_CATALOG.find((item) => item.id === selectedInterventionId) ||
-    INTERVENTION_CATALOG[0];
 
   return (
     <>
@@ -1009,7 +763,7 @@ export default function App() {
                 >
                   <Icon icon={item.icon} size={20} />
                   <span>{item.label}</span>
-                  {item.id === "risks" && <b>{urgencyInfo.Crítica.count}</b>}
+                  {item.id === "risks" && <b>{totalStudents}</b>}
                 </button>
               ))}
             </nav>
@@ -1064,18 +818,7 @@ export default function App() {
               <div className="topbar-divider" />
               <span className="semester-select">
                 <CalendarDays size={15} />
-                <select
-                  aria-label="Período"
-                  value={period}
-                  onChange={(e) => {
-                    setPeriod(e.target.value);
-                    notify(`Recorte alterado para ${e.target.value}.`);
-                  }}
-                >
-                  <option value="2026 · 1º Bimestre">2026 · 1º Bimestre</option>
-                  <option value="2026 · 2º Bimestre">2026 · 2º Bimestre</option>
-                </select>
-                <ChevronDown size={12} />
+                <span aria-label="Período da execução">{period}</span>
               </span>
               <div className="topbar-divider" />
               <div className="dropdown-anchor">
@@ -1085,31 +828,15 @@ export default function App() {
                   onClick={() => setMenu(menu === "notifications" ? null : "notifications")}
                 >
                   <Bell size={19} />
-                  {!notificationRead && <i />}
                 </button>
                 {menu === "notifications" && (
                   <div className="dropdown notifications">
                     <div className="dropdown-title">
                       <strong>Notificações</strong>
-                      <button
-                        onClick={() => {
-                          setNotificationRead(true);
-                          notify("Notificações marcadas como lidas.");
-                        }}
-                        title="Marcar como lidas"
-                      >
-                        <CheckCheck size={17} />
-                      </button>
                     </div>
-                    <button onClick={() => openStudent(students[0])}>
-                      <span className="notice-icon red">
-                        <TriangleAlert size={17} />
-                      </span>
-                      <span>
-                        <strong>Estudante #{students[0].id} em urgência crítica</strong>
-                        <small>{students[0].course} · Score {students[0].score}</small>
-                      </span>
-                    </button>
+                    <p className="px-4 py-3 text-sm text-[#486257]">
+                      Notificações ainda não estão conectadas à API.
+                    </p>
                   </div>
                 )}
               </div>
@@ -1175,8 +902,8 @@ export default function App() {
                     </h1>
                     <p>
                       {page === "reports"
-                        ? "Compare indicadores consolidados do campus e exporte os dados da fila de priorização."
-                        : "Revise os casos prioritários da execução atual e abra os prontuários para planejar intervenções."}
+                        ? "Consulte a distribuição da fila de priorização e exporte os dados retornados pela API."
+                        : "Revise os dados de priorização retornados pela execução mais recente."}
                     </p>
                   </div>
                   {page === "reports" && (
@@ -1210,12 +937,12 @@ export default function App() {
                           </span>
                         </div>
                         <strong>
-                          1.248<span>alunos</span>
+                          {totalStudents.toLocaleString("pt-BR")}<span>alunos na fila atual</span>
                         </strong>
                         <div className="kpi-bottom">
                           <span className="trend green">
                             <TrendingUp size={13} />
-                            6 cursos
+                            {courseCount} cursos
                           </span>
                           <span>Técnico Integrado</span>
                         </div>
@@ -1228,8 +955,12 @@ export default function App() {
                           </span>
                         </div>
                         <strong>
-                          {urgencyInfo.Crítica.count}
-                          <span className="kpi-note red-text">6,9% do total</span>
+                          {urgencyCounts.Crítica}
+                          <span className="kpi-note red-text">
+                            {totalStudents
+                              ? `${((urgencyCounts.Crítica / totalStudents) * 100).toFixed(1).replace(".", ",")}% do total`
+                              : "Sem dados"}
+                          </span>
                         </strong>
                         <div className="kpi-bottom">
                           <span className="mini-dot red-bg" />
@@ -1245,7 +976,7 @@ export default function App() {
                           </span>
                         </div>
                         <strong>
-                          {urgencyInfo.Alta.count}
+                          {urgencyCounts.Alta}
                           <span>alunos</span>
                         </strong>
                         <div className="kpi-bottom">
@@ -1261,7 +992,7 @@ export default function App() {
                           </span>
                         </div>
                         <strong>
-                          {urgencyInfo.Atenção.count}
+                          {urgencyCounts.Atenção}
                           <span>alunos</span>
                         </strong>
                         <div className="kpi-bottom">
@@ -1269,7 +1000,7 @@ export default function App() {
                           <span>Monitoramento preventivo</span>
                         </div>
                       </button>
-                      <button className="kpi-card success-kpi" onClick={() => setModal("success")}>
+                      <button className="kpi-card success-kpi" disabled>
                         <div className="kpi-top">
                           <span>Atendimentos com melhora</span>
                           <span className="kpi-icon">
@@ -1277,12 +1008,10 @@ export default function App() {
                           </span>
                         </div>
                         <strong>
-                          84<span>%</span>
-                          <TrendingUp size={26} />
+                          —
                         </strong>
                         <div className="kpi-bottom">
-                          <span>Resultado avaliado</span>
-                          <ArrowUpRight size={14} />
+                          <span>Não disponível na API atual</span>
                         </div>
                       </button>
                     </div>
@@ -1322,7 +1051,9 @@ export default function App() {
                                 return (["Atenção", "Alta", "Crítica"] as UrgencyLevel[]).map(
                                   (u) => {
                                     const circumference = 2 * Math.PI * 80;
-                                    const length = (urgencyInfo[u].count / 1248) * circumference;
+                                    const length = totalStudents
+                                      ? (urgencyCounts[u] / totalStudents) * circumference
+                                      : 0;
                                     const offset = start;
                                     start += length;
                                     return (
@@ -1340,12 +1071,12 @@ export default function App() {
                                           }[u]
                                         }
                                         strokeWidth={chartUrgency === u ? 30 : 24}
-                                        strokeDasharray={`${length - 4} ${circumference - length + 4}`}
+                                        strokeDasharray={`${Math.max(0, length - 4)} ${circumference - Math.max(0, length - 4)}`}
                                         strokeDashoffset={-offset}
                                         transform="rotate(-90 105 105)"
                                         tabIndex={0}
                                         role="button"
-                                        aria-label={`${formatUrgency(u)}: ${urgencyInfo[u].count}`}
+                                        aria-label={`${formatUrgency(u)}: ${urgencyCounts[u]}`}
                                         onClick={() =>
                                           setChartUrgency(chartUrgency === u ? null : u)
                                         }
@@ -1362,7 +1093,7 @@ export default function App() {
                                 );
                               })()}
                               <text x="105" y="103" textAnchor="middle" className="donut-number">
-                                {chartUrgency ? urgencyInfo[chartUrgency].count : "1.248"}
+                                {chartUrgency ? urgencyCounts[chartUrgency] : totalStudents}
                               </text>
                               <text x="105" y="126" textAnchor="middle" className="donut-caption">
                                 {chartUrgency ? formatUrgency(chartUrgency) : "estudantes"}
@@ -1378,11 +1109,13 @@ export default function App() {
                               >
                                 <span className={`mini-dot ${urgencyInfo[u].color}-bg`} />
                                 <span>{formatUrgency(u)}</span>
-                                <strong>{urgencyInfo[u].count}</strong>
+                                <strong>{urgencyCounts[u]}</strong>
                                 <small>
-                                  {((urgencyInfo[u].count / 1248) * 100)
-                                    .toFixed(1)
-                                    .replace(".", ",")}
+                                  {totalStudents
+                                    ? ((urgencyCounts[u] / totalStudents) * 100)
+                                        .toFixed(1)
+                                        .replace(".", ",")
+                                    : "0,0"}
                                   %
                                 </small>
                               </button>
@@ -1392,10 +1125,12 @@ export default function App() {
                         {chartUrgency ? (
                           <div className={`chart-detail ${urgencyInfo[chartUrgency].color}`}>
                             <span>
-                              <strong>{urgencyInfo[chartUrgency].count} estudantes</strong> ·{" "}
-                              {((urgencyInfo[chartUrgency].count / 1248) * 100)
-                                .toFixed(1)
-                                .replace(".", ",")}
+                              <strong>{urgencyCounts[chartUrgency]} estudantes</strong> ·{" "}
+                              {totalStudents
+                                ? ((urgencyCounts[chartUrgency] / totalStudents) * 100)
+                                    .toFixed(1)
+                                    .replace(".", ",")
+                                : "0,0"}
                               % do total
                             </span>
                             <button onClick={() => filterUrgency(chartUrgency)}>
@@ -1413,63 +1148,44 @@ export default function App() {
                       <section className="panel course-panel">
                         <div className="panel-heading">
                           <div>
-                            <h2>Intervenções por curso técnico</h2>
-                            <p>Campus Aracaju · Técnico Integrado</p>
+                            <h2>Fila atual por curso</h2>
+                            <p>Quantidade de registros retornados pela execução mais recente</p>
                           </div>
                           <span className="subtle-tag">{period}</span>
                         </div>
                         <div className="chart-legend">
                           <span>
                             <i className="green-bg" />
-                            Concluídos
-                          </span>
-                          <span>
-                            <i className="light-green-bg" />
-                            Em andamento
+                            Registros na fila
                           </span>
                         </div>
                         <div className="bar-chart">
-                          {[
-                            { name: "Técnico Integrado em Informática", label: "Informática", complete: 24, active: 14 },
-                            { name: "Técnico Integrado em Eletrotécnica", label: "Eletrotécnica", complete: 19, active: 12 },
-                            { name: "Técnico Integrado em Eletrônica", label: "Eletrônica", complete: 15, active: 10 },
-                            { name: "Técnico Integrado em Edificações", label: "Edificações", complete: 16, active: 9 },
-                            { name: "Técnico Integrado em Química", label: "Química", complete: 14, active: 8 },
-                            { name: "Técnico Integrado em Alimentos", label: "Alimentos", complete: 12, active: 7 },
-                          ].map((item) => (
+                          {Object.entries(studentsByCourse).map(([name, count]) => (
                             <button
-                              key={item.name}
-                              className={`bar-row ${selectedCourse === item.name ? "selected" : ""}`}
+                              key={name}
+                              className={`bar-row ${selectedCourse === name ? "selected" : ""}`}
                               onClick={() =>
-                                setSelectedCourse(selectedCourse === item.name ? null : item.name)
+                                setSelectedCourse(selectedCourse === name ? null : name)
                               }
-                              aria-label={`${item.label}: ${item.complete} concluídos e ${item.active} em andamento`}
+                              aria-label={`${name}: ${count} registros na fila`}
                             >
-                              <span className="bar-label">{item.label}</span>
+                              <span className="bar-label">{name.replace("Técnico Integrado em ", "")}</span>
                               <span className="bar-track">
                                 <span
-                                  style={{ width: `${(item.complete / 40) * 100}%` }}
+                                  style={{ width: `${(count / maxCourseCount) * 100}%` }}
                                   className="bar-complete"
                                 >
-                                  {item.complete}
-                                </span>
-                                <span
-                                  style={{ width: `${(item.active / 40) * 100}%` }}
-                                  className="bar-active"
-                                >
-                                  {item.active}
+                                  {count}
                                 </span>
                               </span>
-                              <strong>{item.active + item.complete}</strong>
+                              <strong>{count}</strong>
                             </button>
                           ))}
-                          <div className="bar-axis">
-                            <span>0</span>
-                            <span>10</span>
-                            <span>20</span>
-                            <span>30</span>
-                            <span>40</span>
-                          </div>
+                          {courseCount === 0 && (
+                            <p className="text-sm text-[#486257]">
+                              {queueLoading ? "Carregando fila..." : "Nenhum registro disponível."}
+                            </p>
+                          )}
                         </div>
                         <div className="panel-footnote">
                           {selectedCourse ? (
@@ -1490,8 +1206,8 @@ export default function App() {
                             </>
                           ) : (
                             <>
-                              <Icon icon={HeartHandshake} size={14} />
-                              Cada intervenção é uma oportunidade de reconexão.
+                              <Icon icon={Users} size={14} />
+                              {totalStudents} registros agrupados pelos cursos retornados pela API.
                             </>
                           )}
                         </div>
@@ -1501,31 +1217,14 @@ export default function App() {
                       <section className="panel evolution-panel">
                         <div className="panel-heading">
                           <div>
-                            <h2>Trajetórias ao longo do ano letivo</h2>
-                            <p>Evolução da frequência média e das intervenções realizadas</p>
+                            <h2>Indicadores complementares</h2>
+                            <p>Frequência e histórico de intervenções</p>
                           </div>
-                          <span className="subtle-tag">2026</span>
                         </div>
-                        <div className="chart-legend">
-                          <span>
-                            <i className="green-bg" />
-                            Frequência média (%)
-                          </span>
-                          <span>
-                            <i className="amber-bg" />
-                            Intervenções realizadas
-                          </span>
-                          <strong>
-                            {
-                              ["Julho", "Agosto", "Setembro", "Outubro", "Novembro*", "Dezembro*"][
-                                month
-                              ]
-                            }
-                            : {[82, 84, 83, 88, 90, 92][month]}% · {[18, 25, 32, 42, 46, 50][month]}{" "}
-                            ações
-                          </strong>
-                        </div>
-                        <MonthlyChart month={month} onSelect={setMonth} />
+                        <p className="p-5 text-sm text-[#486257]">
+                          Não exibidos: o endpoint da fila atual não fornece frequência nem
+                          histórico de intervenções.
+                        </p>
                       </section>
                     </div>
                   </>
@@ -1539,11 +1238,21 @@ export default function App() {
                         </div>
                         <span className="count-badge red">{priorityStudents.length}</span>
                       </div>
+                      {queueLoading && (
+                        <p role="status" className="px-4 py-3 text-sm text-[#486257]">
+                          Carregando a fila de priorização...
+                        </p>
+                      )}
+                      {queueError && (
+                        <p role="alert" className="px-4 py-3 text-sm text-red-700">
+                          {queueError}
+                        </p>
+                      )}
                       {priorityStudents.map((s) => (
                         <button
                           className="priority-student"
                           key={s.id}
-                          onClick={() => openStudent(s)}
+                          onClick={() => showStudentInQueue(s)}
                         >
                           <StudentAvatar />
                           <span>
@@ -1551,10 +1260,8 @@ export default function App() {
                               Estudante #{s.id} · {s.course.replace("Técnico Integrado em ", "")}
                             </strong>
                             <small>
-                              Score {s.score.toLocaleString("pt-BR")} · {s.frequency}% de frequência
-                            </small>
-                            <small>
-                              {s.status} · {s.executorRole}
+                              Score {s.score.toLocaleString("pt-BR")} · posição {s.position} ·{" "}
+                              {s.academicYear}/{s.bimester}º bimestre
                             </small>
                           </span>
                           <span className={`mini-dot ${urgencyInfo[s.urgency].color}-bg`} />
@@ -1569,8 +1276,8 @@ export default function App() {
                     <section className="panel p-5">
                       <h2>Próximos passos</h2>
                       <p className="mt-2 text-sm text-[#486257]">
-                        Selecione um estudante pelo identificador para conferir as notas bimestrais,
-                        os pesos dos critérios e registrar intervenções.
+                        O endpoint atual fornece posição, curso, série, score, urgência e período
+                        da execução. Detalhes individuais ainda não estão disponíveis.
                       </p>
                       <button
                         className="mt-4 flex min-h-11 items-center gap-2 text-left text-sm font-semibold text-[#226b55] hover:underline"
@@ -1626,7 +1333,7 @@ export default function App() {
                         </span>
                         <div>
                           <div>
-                            <strong className={`${info.color}-text`}>{info.count}</strong>
+                            <strong className={`${info.color}-text`}>{urgencyCounts[u]}</strong>
                             <span>{formatUrgency(u)}</span>
                           </div>
                           <small>{info.detail}</small>
@@ -1639,9 +1346,13 @@ export default function App() {
                 <section className="panel students-panel">
                   <div className="list-tabs">
                     {[
-                      { id: "all", name: "Todos os alunos", count: "1.248" },
-                      { id: "priority", name: "Urgência Crítica e Alta", count: "260" },
-                      { id: "contact", name: "Urgência Crítica", count: "86" },
+                      { id: "all", name: "Todos os alunos", count: totalStudents },
+                      {
+                        id: "priority",
+                        name: "Urgência Crítica e Alta",
+                        count: urgencyCounts.Crítica + urgencyCounts.Alta,
+                      },
+                      { id: "contact", name: "Urgência Crítica", count: urgencyCounts.Crítica },
                     ].map((t) => (
                       <button
                         className={tab === t.id ? "active" : ""}
@@ -1652,11 +1363,21 @@ export default function App() {
                         }}
                       >
                         {t.name}
-                        <span>{t.count}</span>
+                        <span>{t.count.toLocaleString("pt-BR")}</span>
                       </button>
                     ))}
                     <span className="table-sample-label">ANONIMIZADO (LGPD)</span>
                   </div>
+                  {queueLoading && (
+                    <p role="status" className="px-5 py-3 text-sm text-[#486257]">
+                      Carregando a fila de priorização...
+                    </p>
+                  )}
+                  {queueError && (
+                    <p role="alert" className="px-5 py-3 text-sm text-red-700">
+                      {queueError}
+                    </p>
+                  )}
                   <form
                     className="filter-section"
                     onChange={() => setShowResults(false)}
@@ -1670,7 +1391,7 @@ export default function App() {
                         <Search size={17} />
                         <input
                           aria-label="Buscar por ID ou curso"
-                          placeholder="Buscar por ID (ex: 202500241) ou curso"
+                          placeholder="Buscar por identificador ou curso"
                           value={search}
                           onChange={(e) => setSearch(e.target.value)}
                         />
@@ -1693,7 +1414,7 @@ export default function App() {
                         onChange={(e) => setCourse(e.target.value)}
                       >
                         <option value="all">Todos os cursos</option>
-                        {COURSES_LIST.map((c) => (
+                        {courses.map((c) => (
                           <option key={c} value={c}>
                             {c}
                           </option>
@@ -1711,18 +1432,6 @@ export default function App() {
                           </option>
                         ))}
                       </select>
-                      <select
-                        aria-label="Filtrar por setor executor"
-                        value={executorRole}
-                        onChange={(e) => setExecutorRole(e.target.value)}
-                      >
-                        <option value="all">Todos os setores</option>
-                        {EXECUTOR_ROLES.map((role) => (
-                          <option key={role} value={role}>
-                            {role}
-                          </option>
-                        ))}
-                      </select>
                     </div>
                     <div className="filter-meta">
                       <span>
@@ -1733,7 +1442,6 @@ export default function App() {
                             setSearch("");
                             setUrgencyFilter("all");
                             setCourse("all");
-                            setExecutorRole("all");
                             setTab("all");
                             setShowResults(false);
                           }}
@@ -1770,7 +1478,15 @@ export default function App() {
                       </button>
                     </div>
                   </form>
-                  {!showResults ? (
+                  {queueLoading ? (
+                    <p role="status" className="border-t border-[#e3e9e6] px-5 py-8 text-center text-sm text-[#486257]">
+                      Carregando dados reais da fila...
+                    </p>
+                  ) : queueError ? (
+                    <p role="alert" className="border-t border-[#e3e9e6] px-5 py-8 text-center text-sm text-red-700">
+                      {queueError}
+                    </p>
+                  ) : !showResults ? (
                     <p
                       role="status"
                       className="border-t border-[#e3e9e6] px-5 py-8 text-center text-sm text-[#486257]"
@@ -1802,80 +1518,37 @@ export default function App() {
                                 sort={sort}
                                 onSort={sortByColumn}
                               />
-                              <SortableHeader
-                                label="FREQUÊNCIA"
-                                column="frequency"
-                                sort={sort}
-                                onSort={sortByColumn}
-                              />
-                              <th scope="col">CRITÉRIO / SITUAÇÃO</th>
-                              <SortableHeader
-                                label="SETOR EXECUTOR"
-                                column="executorRole"
-                                sort={sort}
-                                onSort={sortByColumn}
-                              />
-                              <th>
-                                <span className="sr-only">Ver prontuário</span>
-                              </th>
+                              <th scope="col">POSIÇÃO</th>
+                              <th scope="col">SCORE</th>
+                              <th scope="col">PERÍODO DA EXECUÇÃO</th>
                             </tr>
                           </thead>
                           <tbody>
                             {filtered.map((s) => (
                               <tr
                                 key={s.id}
-                                onClick={() => openStudent(s)}
                                 className={s.urgency === "Crítica" ? "highlight-row" : ""}
                               >
                                 <td>
                                   <div className="student-name">
                                     <StudentAvatar />
                                     <div>
-                                      <button
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          openStudent(s);
-                                        }}
-                                      >
-                                        Estudante #{s.id}
-                                      </button>
-                                      <small>Score: {s.score.toLocaleString("pt-BR")} pts</small>
+                                      <span>Estudante #{s.id}</span>
+                                      <small>Identificador anonimizado</small>
                                     </div>
                                   </div>
                                 </td>
                                 <td>
                                   {s.course}
-                                  <small>{s.year}ª série</small>
+                                  <small>{s.year === null ? "Série não informada" : `${s.year}ª série`}</small>
                                 </td>
                                 <td>
                                   <Badge urgency={s.urgency} />
                                 </td>
+                                <td>{s.position}</td>
+                                <td>{s.score.toLocaleString("pt-BR")}</td>
                                 <td>
-                                  <div className={`frequency ${urgencyInfo[s.urgency].color}-text`}>
-                                    <strong>{s.frequency}%</strong>
-                                    <span>
-                                      <i
-                                        style={{ width: `${s.frequency}%` }}
-                                        className={`${urgencyInfo[s.urgency].color}-bg`}
-                                      />
-                                    </span>
-                                  </div>
-                                </td>
-                                <td>
-                                  <span className="signal-label">
-                                    {s.urgency === "Crítica" && <TriangleAlert size={12} />}
-                                    {s.signal}
-                                  </span>
-                                  <small className={s.urgency === "Crítica" ? "red-text" : ""}>
-                                    {s.status} ({s.interventionsCount}{" "}
-                                    {s.interventionsCount === 1 ? "atendimento" : "atendimentos"})
-                                  </small>
-                                </td>
-                                <td>
-                                  <span className="owner-name">{s.executorRole}</span>
-                                </td>
-                                <td>
-                                  <ArrowUpRight size={16} />
+                                  {s.academicYear}/{s.bimester}º bimestre
                                 </td>
                               </tr>
                             ))}
@@ -1892,7 +1565,6 @@ export default function App() {
                                 setSearch("");
                                 setUrgencyFilter("all");
                                 setCourse("all");
-                                setExecutorRole("all");
                                 setTab("all");
                                 setShowResults(false);
                               }}
@@ -1925,229 +1597,22 @@ export default function App() {
             )}
             {page === "student" && (
               <>
-                <button className="back-link" onClick={() => navigate("risks")}>
-                  <ArrowLeft size={15} />
-                  Voltar para Riscos e Prioridades
-                </button>
-                <div className="page-heading student-page-heading">
+                <div className="page-heading">
                   <div>
-                    <div className="section-eyebrow">ESCUTA, ACOLHIMENTO E INTERVENÇÕES</div>
-                    <h1>Um plano para seguir em frente</h1>
-                    <p>Analise os critérios do score e vincule intervenções do catálogo institucional.</p>
-                  </div>
-                  <span className="subtle-tag">
-                    <LockKeyhole size={12} />
-                    Identificação protegida (LGPD)
-                  </span>
-                </div>
-                <section className="panel student-profile">
-                  <StudentAvatar large />
-                  <div className="student-bio">
-                    <h2>
-                      Estudante #{student.id}
-                      <span className="subtle-tag">
-                        Score {student.score.toLocaleString("pt-BR")}
-                      </span>
-                    </h2>
+                    <div className="section-eyebrow">CONSULTA DE DADOS</div>
+                    <h1>Detalhes individuais</h1>
                     <p>
-                      {student.course} · {student.year}ª série
+                      A API disponível fornece apenas a fila de priorização. Evidências, histórico
+                      e intervenções ainda não estão conectados.
                     </p>
-                    <small>Campus Aracaju · Rede Federal</small>
-                  </div>
-                  <div className="student-risk">
-                    <Badge urgency={student.urgency} />
-                    <strong className={`${urgencyInfo[student.urgency].color}-text`}>
-                      {student.status}
-                    </strong>
-                    <small>{period}</small>
-                  </div>
-                  <div className="student-profile-footer">
-                    <span>
-                      <Users size={15} />
-                      Setor principal: {student.executorRole}
-                    </span>
-                    <span>
-                      <Clock3 size={15} />
-                      {evidence.lastContact.outcome}
-                    </span>
-                    <span>
-                      <CalendarDays size={15} />
-                      Último registro: {evidence.lastContact.date}
-                    </span>
-                  </div>
-                </section>
-                <div className="student-columns">
-                  <div className="student-main">
-                    <StudentSignals
-                      evidence={evidence}
-                      signal={student.signal}
-                      status={student.status}
-                      frequency={student.frequency}
-                      period={period}
-                    />
-                    <section className="panel plan-panel">
-                      <div className="panel-heading">
-                        <div>
-                          <h2>Intervenções vinculadas</h2>
-                          <p>
-                            {
-                              currentCase.attendances.filter((a) => a.status === "Concluído")
-                                .length
-                            }{" "}
-                            de {currentCase.attendances.length} concluídas · Catálogo padronizado
-                          </p>
-                        </div>
-                        <button
-                          className="button secondary small"
-                          onClick={() => setModal("action")}
-                        >
-                          <Plus size={16} />
-                          Nova intervenção
-                        </button>
-                      </div>
-                      <div className="plan-progress">
-                        <span
-                          style={{
-                            width: `${
-                              currentCase.attendances.length
-                                ? (currentCase.attendances.filter((a) => a.status === "Concluído")
-                                    .length /
-                                    currentCase.attendances.length) *
-                                  100
-                                : 0
-                            }%`,
-                          }}
-                        />
-                      </div>
-                      <div className="action-list">
-                        {currentCase.attendances.map((a) => (
-                          <div
-                            key={a.id}
-                            className={`action-item ${
-                              a.status === "Concluído" ? "done" : "urgent"
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              aria-label={`Marcar ${a.interventionName} como concluída`}
-                              checked={a.status === "Concluído"}
-                              onChange={() =>
-                                updateCase({
-                                  ...currentCase,
-                                  attendances: currentCase.attendances.map((item) =>
-                                    item.id === a.id
-                                      ? {
-                                          ...item,
-                                          status:
-                                            item.status === "Concluído"
-                                              ? "Em andamento"
-                                              : "Concluído",
-                                          result:
-                                            item.status === "Concluído"
-                                              ? "Não avaliado"
-                                              : "Com melhora",
-                                        }
-                                      : item,
-                                  ),
-                                })
-                              }
-                            />
-                            <div>
-                              <div className="action-title">
-                                <strong>
-                                  {a.interventionCode} · {a.interventionName}
-                                </strong>
-                                <span
-                                  className={`badge ${
-                                    a.status === "Concluído" ? "green" : "amber"
-                                  }`}
-                                >
-                                  {a.status} ({a.result})
-                                </span>
-                              </div>
-                              <p>{a.notes}</p>
-                              <small>
-                                <CalendarDays size={12} />
-                                Início: {a.startDate}
-                                <span>{a.executorRole}</span>
-                              </small>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </section>
-                    <section className="panel history-panel">
-                      <div className="panel-heading">
-                        <h2>Histórico do cuidado</h2>
-                        <span className="subtle-tag">{currentCase.records.length} registros</span>
-                      </div>
-                      <div className="timeline">
-                        {currentCase.records.map((r, i) => (
-                          <div className="timeline-item" key={`${r.title}-${i}`}>
-                            <span className="timeline-icon">
-                              <FileText size={15} />
-                            </span>
-                            <div>
-                              <div>
-                                <strong>{r.title}</strong>
-                                <small>{r.date}</small>
-                              </div>
-                              <p>{r.text}</p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </section>
-                  </div>
-                  <div className="student-aside">
-                    <section className="panel network-panel">
-                      <div className="panel-heading">
-                        <h2>Rede de apoio</h2>
-                        <Users size={18} />
-                      </div>
-                      {[
-                        { role: student.executorRole, job: "Executor principal vinculado" },
-                        { role: "Setor pedagógico", job: "Acompanhamento acadêmico" },
-                        { role: "Assistência estudantil", job: "Apoio socioassistencial" },
-                        { role: "Psicologia / serviço social", job: "Escuta psicossocial" },
-                      ].map((sector, i) => (
-                        <div className="network-person" key={i}>
-                          <StudentAvatar />
-                          <div>
-                            <strong>{sector.role}</strong>
-                            <small>{sector.job}</small>
-                          </div>
-                        </div>
-                      ))}
-                    </section>
-                    <form className="panel record-panel" onSubmit={saveRecord}>
-                      <h2>Registrar acompanhamento</h2>
-                      <label htmlFor="record">Síntese do acolhimento ou encaminhamento</label>
-                      <textarea
-                        id="record"
-                        required
-                        value={recordText}
-                        onChange={(e) => setRecordText(e.target.value)}
-                        placeholder="Descreva os encaminhamentos acordados sem expor dados sensíveis desnecessários..."
-                      />
-                      <small>
-                        <LockKeyhole size={12} />
-                        Acesso restrito à equipe institucional
-                      </small>
-                      <button className="button primary" type="submit">
-                        <Plus size={16} />
-                        Salvar registro
-                      </button>
-                    </form>
-                    <div className="privacy-note">
-                      <HeartHandshake size={19} />
-                      <p>
-                        Preserve a privacidade. Escute sem julgamentos e registre apenas o
-                        necessário para o cuidado.
-                      </p>
-                    </div>
                   </div>
                 </div>
+                <section className="panel p-5">
+                  <p className="text-sm text-[#486257]">
+                    Nenhum dado individual adicional é exibido para evitar apresentar informações
+                    fictícias como se fossem provenientes do banco.
+                  </p>
+                </section>
               </>
             )}
             <footer className="app-footer">
@@ -2176,61 +1641,17 @@ export default function App() {
       {modal && (
         <Modal
           title={
-            modal === "action"
-              ? "Registrar nova intervenção"
-              : modal === "settings"
-                ? "Configurações de visualização"
-                : modal === "guide"
-                  ? "Guia de Acompanhamento"
-                  : modal === "success"
-                    ? "Sucesso das intervenções"
-                    : modal === "about"
-                      ? "Sobre o SAD-PE"
-                      : "Critérios de Priorização"
+            modal === "settings"
+              ? "Configurações de visualização"
+              : modal === "guide"
+                ? "Guia de Acompanhamento"
+                : modal === "about"
+                  ? "Sobre o SAD-PE"
+                  : "Critérios de Priorização"
           }
           onClose={() => setModal(null)}
         >
-          {modal === "action" ? (
-            <form className="modal-form" onSubmit={saveAttendance}>
-              <p>Selecione uma intervenção padronizada do catálogo institucional.</p>
-              <label>
-                Intervenção (Catálogo SAD-PE)
-                <select
-                  value={selectedInterventionId}
-                  onChange={(e) => setSelectedInterventionId(Number(e.target.value))}
-                >
-                  {INTERVENTION_CATALOG.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.code} — {item.name} ({item.type})
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="rounded-lg bg-[#eef3eb] p-3 text-xs text-[#163f36]">
-                <strong>Setor executor:</strong> {selectedCatalogItem.executorRole}
-                <br />
-                <strong>Gatilho indicado:</strong> {selectedCatalogItem.triggerDescription}
-              </div>
-              <label>
-                Observação inicial (até 500 caracteres)
-                <textarea
-                  maxLength={500}
-                  value={newNotes}
-                  onChange={(e) => setNewNotes(e.target.value)}
-                  placeholder="Detalhe o encaminhamento ou agendamento..."
-                />
-              </label>
-              <div className="modal-actions">
-                <button type="button" className="button secondary" onClick={() => setModal(null)}>
-                  Cancelar
-                </button>
-                <button className="button primary" type="submit">
-                  <Plus size={16} />
-                  Registrar intervenção
-                </button>
-              </div>
-            </form>
-          ) : modal === "settings" ? (
+          {modal === "settings" ? (
             <div className="modal-form">
               <label className="checkbox-label">
                 <input
@@ -2250,15 +1671,6 @@ export default function App() {
                 Concluir
                 <Check size={16} />
               </button>
-            </div>
-          ) : modal === "success" ? (
-            <div className="modal-copy">
-              <span className="modal-highlight">84%</span>
-              <h3>Evolução nas intervenções concluídas</h3>
-              <p>
-                Percentual de atendimentos encerrados com avaliação positiva de melhora na
-                frequência ou no desempenho acadêmico.
-              </p>
             </div>
           ) : modal === "guide" ? (
             <div className="modal-copy">
