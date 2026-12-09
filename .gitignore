@@ -36,6 +36,7 @@ obj/
 
 # Segredos do docker-compose (senhas do banco)
 secrets/
+database/seed
 
 # Dumps de banco: podem conter DADOS PESSOAIS de alunos (LGPD). Nunca commitar.
 # Só o esquema e os dados de domínio (sem dados pessoais) entram no git.
