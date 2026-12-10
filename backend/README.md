@@ -27,6 +27,8 @@ pelo Git e é carregado ao executar o projeto a partir da raiz ou da pasta `back
 
 `GET /api/priorizacao/fila-atual` devolve a lista ordenada por posição na execução atual. Uma fila vazia retorna `[]`. O campo `idAluno` é uma string para preservar a precisão do identificador MySQL `BIGINT` no JavaScript.
 
+`GET /api/priorizacao/fila-atual/{idAluno}` devolve o dossiê de um estudante da execução mais recente: os campos da fila, `criterios[]` (`vw_explicacao_aluno`) e `disciplinas[]` (notas B1–B4 nulas quando ausentes, frequência e situação, da matrícula do ano letivo da execução). Retorna `404` se o identificador não estiver na fila atual e `503` em falha de consulta. Não há médias, faixas nem dados de atendimento.
+
 O teste de inicialização existente pode ser executado com `.\mvnw.cmd test` usando a mesma configuração de banco.
 
 ## Indicadores complementares
