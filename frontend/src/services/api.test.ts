@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, fetchFilaAtual, fetchStudentEvidence } from "./api";
+import {
+  ApiError,
+  fetchFilaAtual,
+  fetchIndicadoresComplementares,
+  fetchStudentEvidence,
+} from "./api";
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -10,6 +15,40 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   fetchMock.mockReset();
+});
+
+describe("fetchIndicadoresComplementares", () => {
+  it("preserva o contrato de ausência de dados da API", async () => {
+    const payload = {
+      frequenciaFilaAtual: {
+        anoLetivo: null,
+        frequenciaPonderadaMediaPct: null,
+        estudantesNaFila: 0,
+        estudantesComDados: 0,
+        coberturaPct: null,
+      },
+      atendimentos: {
+        totalRegistros: 0,
+        porSituacao: [{ descricao: "Concluído", total: 0 }],
+        porResultado: [{ descricao: "Com melhora", total: 0 }],
+        taxaMelhora: { comMelhora: 0, denominador: 0, taxaPct: null },
+      },
+    };
+    fetchMock.mockResolvedValue(Response.json(payload));
+    const signal = new AbortController().signal;
+
+    await expect(fetchIndicadoresComplementares(signal)).resolves.toEqual(payload);
+    expect(fetchMock).toHaveBeenCalledWith("/api/indicadores/complementares", { signal });
+  });
+
+  it("propaga falhas da API sem preencher métricas", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    fetchMock.mockResolvedValueOnce(Response.json({ frequenciaFilaAtual: {} }));
+    const signal = new AbortController().signal;
+
+    await expect(fetchIndicadoresComplementares(signal)).rejects.toMatchObject({ status: 503 });
+    await expect(fetchIndicadoresComplementares(signal)).rejects.toThrow("formato inválido");
+  });
 });
 
 describe("fetchFilaAtual", () => {

@@ -36,6 +36,28 @@ export type StudentEvidenceDetail = {
   disciplines: StudentDiscipline[];
 };
 
+type ContagemIndicador = { descricao: string; total: number };
+
+export type IndicadoresComplementares = {
+  frequenciaFilaAtual: {
+    anoLetivo: number | null;
+    frequenciaPonderadaMediaPct: number | null;
+    estudantesNaFila: number;
+    estudantesComDados: number;
+    coberturaPct: number | null;
+  };
+  atendimentos: {
+    totalRegistros: number;
+    porSituacao: ContagemIndicador[];
+    porResultado: ContagemIndicador[];
+    taxaMelhora: {
+      comMelhora: number;
+      denominador: number;
+      taxaPct: number | null;
+    };
+  };
+};
+
 type FilaAtualApiItem = {
   posicao: number;
   idAluno: string;
@@ -154,6 +176,59 @@ function mapFilaAtualItem(item: FilaAtualApiItem): FilaAtualItem {
 }
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
+
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isNullablePercentage(value: unknown): value is number | null {
+  return value === null || (typeof value === "number" && Number.isFinite(value));
+}
+
+function isIndicatorCount(value: unknown): value is ContagemIndicador {
+  return isRecord(value) && typeof value.descricao === "string" && isCount(value.total);
+}
+
+function isIndicadoresComplementares(value: unknown): value is IndicadoresComplementares {
+  if (!isRecord(value)) return false;
+  const { frequenciaFilaAtual: frequencia, atendimentos } = value;
+  if (!isRecord(frequencia) || !isRecord(atendimentos)) return false;
+  const { taxaMelhora } = atendimentos;
+
+  return (
+    (frequencia.anoLetivo === null || isCount(frequencia.anoLetivo)) &&
+    isNullablePercentage(frequencia.frequenciaPonderadaMediaPct) &&
+    isCount(frequencia.estudantesNaFila) &&
+    isCount(frequencia.estudantesComDados) &&
+    isNullablePercentage(frequencia.coberturaPct) &&
+    isCount(atendimentos.totalRegistros) &&
+    Array.isArray(atendimentos.porSituacao) &&
+    atendimentos.porSituacao.every(isIndicatorCount) &&
+    Array.isArray(atendimentos.porResultado) &&
+    atendimentos.porResultado.every(isIndicatorCount) &&
+    isRecord(taxaMelhora) &&
+    isCount(taxaMelhora.comMelhora) &&
+    isCount(taxaMelhora.denominador) &&
+    isNullablePercentage(taxaMelhora.taxaPct)
+  );
+}
+
+export async function fetchIndicadoresComplementares(
+  signal: AbortSignal,
+): Promise<IndicadoresComplementares> {
+  const response = await fetch(`${API_BASE_URL}/indicadores/complementares`, { signal });
+  if (!response.ok) {
+    throw new ApiError(
+      `Falha ao carregar indicadores complementares (HTTP ${response.status}).`,
+      response.status,
+    );
+  }
+  const payload: unknown = await response.json();
+  if (!isIndicadoresComplementares(payload)) {
+    throw new Error("A resposta dos indicadores complementares tem formato inválido.");
+  }
+  return payload;
+}
 
 export async function fetchFilaAtual(): Promise<FilaAtualItem[]> {
   const response = await fetch(`${API_BASE_URL}/priorizacao/fila-atual`);
