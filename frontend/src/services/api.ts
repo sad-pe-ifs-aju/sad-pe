@@ -175,7 +175,7 @@ function mapFilaAtualItem(item: FilaAtualApiItem): FilaAtualItem {
   };
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
 
 function isCount(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;

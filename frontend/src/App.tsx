@@ -51,6 +51,7 @@ import type {
 } from "./services/api";
 import { StudentSignals } from "./components/StudentSignals";
 import { IndicadoresComplementaresPanel } from "./components/overview/IndicadoresComplementaresPanel";
+import { IntervencoesPage } from "./pages/IntervencoesPage";
 
 type Page =
   | "welcome"
@@ -502,6 +503,7 @@ export default function App() {
   const [queueError, setQueueError] = useState("");
   const [queueLoading, setQueueLoading] = useState(true);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+  const [alunoIntervencao, setAlunoIntervencao] = useState<string | null>(null);
   const [studentDetailsReturnPage, setStudentDetailsReturnPage] = useState<Page>("risks");
   const [studentEvidence, setStudentEvidence] = useState<StudentEvidenceDetail | null>(null);
   const [studentEvidenceLoading, setStudentEvidenceLoading] = useState(false);
@@ -807,6 +809,7 @@ export default function App() {
                   title={collapsed ? item.label : undefined}
                   onClick={() => {
                     if (item.id === "risks" && page !== "risks") setShowResults(false);
+                    if (item.id === "student") setAlunoIntervencao(null);
                     navigate(item.id as Page);
                   }}
                 >
@@ -1640,24 +1643,7 @@ export default function App() {
               </>
             )}
             {page === "student" && (
-              <>
-                <div className="page-heading">
-                  <div>
-                    <div className="section-eyebrow">CONSULTA DE DADOS</div>
-                    <h1>Detalhes individuais</h1>
-                    <p>
-                      A API disponível fornece apenas a fila de priorização. Evidências, histórico
-                      e intervenções ainda não estão conectados.
-                    </p>
-                  </div>
-                </div>
-                <section className="panel p-5">
-                  <p className="text-sm text-[#486257]">
-                    Nenhum dado individual adicional é exibido para evitar apresentar informações
-                    fictícias como se fossem provenientes do banco.
-                  </p>
-                </section>
-              </>
+              <IntervencoesPage key={alunoIntervencao} alunoInicial={alunoIntervencao} />
             )}
             {page === "student-details" && (
               <>
@@ -1714,7 +1700,19 @@ export default function App() {
                     )}
                   </section>
                 ) : studentEvidence ? (
-                  <StudentSignals evidence={studentEvidence} />
+                  <>
+                    <StudentSignals evidence={studentEvidence} />
+                    <button
+                      type="button"
+                      className="button secondary mt-4"
+                      onClick={() => {
+                        setAlunoIntervencao(studentEvidence.student.id);
+                        navigate("student");
+                      }}
+                    >
+                      Abrir intervenções deste estudante
+                    </button>
+                  </>
                 ) : null}
               </>
             )}
