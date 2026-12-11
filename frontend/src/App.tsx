@@ -51,7 +51,14 @@ import type {
 } from "./services/api";
 import { StudentSignals } from "./components/StudentSignals";
 
-type Page = "welcome" | "login" | "overview" | "risks" | "student" | "reports";
+type Page =
+  | "welcome"
+  | "login"
+  | "overview"
+  | "risks"
+  | "student"
+  | "student-details"
+  | "reports";
 type SortKey = "priority" | "id" | "course" | "urgency";
 type StudentSort = { key: SortKey; direction: "asc" | "desc" };
 
@@ -494,6 +501,7 @@ export default function App() {
   const [queueError, setQueueError] = useState("");
   const [queueLoading, setQueueLoading] = useState(true);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+  const [studentDetailsReturnPage, setStudentDetailsReturnPage] = useState<Page>("risks");
   const [studentEvidence, setStudentEvidence] = useState<StudentEvidenceDetail | null>(null);
   const [studentEvidenceLoading, setStudentEvidenceLoading] = useState(false);
   const [studentEvidenceError, setStudentEvidenceError] = useState<{
@@ -527,7 +535,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (page !== "student" || selectedStudentId === null) return;
+    if (page !== "student-details" || selectedStudentId === null) return;
 
     let active = true;
     setStudentEvidence(null);
@@ -583,8 +591,9 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "instant" });
   }
   function openStudentDetails(item: FilaAtualItem) {
+    setStudentDetailsReturnPage(page);
     setSelectedStudentId(item.id);
-    navigate("student");
+    navigate("student-details");
   }
   function filterUrgency(value: string) {
     setUrgencyFilter(value);
@@ -788,7 +797,7 @@ export default function App() {
               {[
                 { id: "overview", label: "Visão Geral", icon: LayoutDashboard },
                 { id: "risks", label: "Riscos e Prioridades", icon: Users },
-                { id: "student", label: "Detalhes individuais", icon: HeartHandshake },
+                { id: "student", label: "Intervenções", icon: HeartHandshake },
                 { id: "reports", label: "Relatórios e Dados", icon: ChartNoAxesCombined },
               ].map((item) => (
                 <button
@@ -841,6 +850,8 @@ export default function App() {
                 {page === "risks"
                   ? "Riscos e Prioridades"
                   : page === "student"
+                  ? "Intervenções"
+                  : page === "student-details"
                     ? "Detalhes individuais"
                     : page === "reports"
                       ? "Relatórios e Dados"
@@ -1645,6 +1656,33 @@ export default function App() {
                 <div className="page-heading">
                   <div>
                     <div className="section-eyebrow">CONSULTA DE DADOS</div>
+                    <h1>Detalhes individuais</h1>
+                    <p>
+                      A API disponível fornece apenas a fila de priorização. Evidências, histórico
+                      e intervenções ainda não estão conectados.
+                    </p>
+                  </div>
+                </div>
+                <section className="panel p-5">
+                  <p className="text-sm text-[#486257]">
+                    Nenhum dado individual adicional é exibido para evitar apresentar informações
+                    fictícias como se fossem provenientes do banco.
+                  </p>
+                </section>
+              </>
+            )}
+            {page === "student-details" && (
+              <>
+                <div className="page-heading">
+                  <div>
+                    <div className="section-eyebrow">CONSULTA DE DADOS</div>
+                    <button
+                      className="mb-3 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-[#226b55] hover:underline"
+                      onClick={() => navigate(studentDetailsReturnPage)}
+                    >
+                      <ArrowLeft size={16} aria-hidden="true" />
+                      Voltar
+                    </button>
                     <h1>Detalhes individuais</h1>
                     <p>Dados da execução atual e evidências acadêmicas retornadas pela API.</p>
                   </div>
