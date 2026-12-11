@@ -43,8 +43,13 @@ import {
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { fetchFilaAtual } from "./services/api";
-import type { FilaAtualItem, UrgencyLevel } from "./services/api";
+import { ApiError, fetchFilaAtual, fetchStudentEvidence } from "./services/api";
+import type {
+  FilaAtualItem,
+  StudentEvidenceDetail,
+  UrgencyLevel,
+} from "./services/api";
+import { StudentSignals } from "./components/StudentSignals";
 
 type Page = "welcome" | "login" | "overview" | "risks" | "student" | "reports";
 type SortKey = "priority" | "id" | "course" | "urgency";
@@ -488,6 +493,14 @@ export default function App() {
   const [students, setStudents] = useState<FilaAtualItem[]>([]);
   const [queueError, setQueueError] = useState("");
   const [queueLoading, setQueueLoading] = useState(true);
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+  const [studentEvidence, setStudentEvidence] = useState<StudentEvidenceDetail | null>(null);
+  const [studentEvidenceLoading, setStudentEvidenceLoading] = useState(false);
+  const [studentEvidenceError, setStudentEvidenceError] = useState<{
+    status: number | null;
+    message: string;
+  } | null>(null);
+  const [studentEvidenceRequest, setStudentEvidenceRequest] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -512,6 +525,36 @@ export default function App() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (page !== "student" || selectedStudentId === null) return;
+
+    let active = true;
+    setStudentEvidence(null);
+    setStudentEvidenceError(null);
+    setStudentEvidenceLoading(true);
+    fetchStudentEvidence(selectedStudentId)
+      .then((data) => {
+        if (active) setStudentEvidence(data);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setStudentEvidenceError({
+          status: error instanceof ApiError ? error.status : null,
+          message:
+            error instanceof Error
+              ? error.message
+              : "Não foi possível carregar as evidências do estudante.",
+        });
+      })
+      .finally(() => {
+        if (active) setStudentEvidenceLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [page, selectedStudentId, studentEvidenceRequest]);
 
   function sortByColumn(column: Exclude<SortKey, "priority">) {
     setSort((previous) => ({
@@ -539,13 +582,9 @@ export default function App() {
     setMenu(null);
     window.scrollTo({ top: 0, behavior: "instant" });
   }
-  function showStudentInQueue(item: FilaAtualItem) {
-    setSearch(item.id);
-    setTab("all");
-    setUrgencyFilter("all");
-    setCourse("all");
-    setShowResults(true);
-    navigate("risks");
+  function openStudentDetails(item: FilaAtualItem) {
+    setSelectedStudentId(item.id);
+    navigate("student");
   }
   function filterUrgency(value: string) {
     setUrgencyFilter(value);
@@ -749,7 +788,7 @@ export default function App() {
               {[
                 { id: "overview", label: "Visão Geral", icon: LayoutDashboard },
                 { id: "risks", label: "Riscos e Prioridades", icon: Users },
-                { id: "student", label: "Intervenções", icon: HeartHandshake },
+                { id: "student", label: "Detalhes individuais", icon: HeartHandshake },
                 { id: "reports", label: "Relatórios e Dados", icon: ChartNoAxesCombined },
               ].map((item) => (
                 <button
@@ -802,7 +841,7 @@ export default function App() {
                 {page === "risks"
                   ? "Riscos e Prioridades"
                   : page === "student"
-                    ? "Intervenções"
+                    ? "Detalhes individuais"
                     : page === "reports"
                       ? "Relatórios e Dados"
                       : "Visão Geral"}
@@ -1252,7 +1291,7 @@ export default function App() {
                         <button
                           className="priority-student"
                           key={s.id}
-                          onClick={() => showStudentInQueue(s)}
+                          onClick={() => openStudentDetails(s)}
                         >
                           <StudentAvatar />
                           <span>
@@ -1276,8 +1315,8 @@ export default function App() {
                     <section className="panel p-5">
                       <h2>Próximos passos</h2>
                       <p className="mt-2 text-sm text-[#486257]">
-                        O endpoint atual fornece posição, curso, série, score, urgência e período
-                        da execução. Detalhes individuais ainda não estão disponíveis.
+                        Selecione um estudante da fila atual para consultar os dados da execução,
+                        os critérios e as evidências por disciplina.
                       </p>
                       <button
                         className="mt-4 flex min-h-11 items-center gap-2 text-left text-sm font-semibold text-[#226b55] hover:underline"
@@ -1530,13 +1569,19 @@ export default function App() {
                                 className={s.urgency === "Crítica" ? "highlight-row" : ""}
                               >
                                 <td>
-                                  <div className="student-name">
-                                    <StudentAvatar />
-                                    <div>
-                                      <span>Estudante #{s.id}</span>
-                                      <small>Identificador anonimizado</small>
+                                  <button
+                                    className="student-detail-button"
+                                    aria-label={`Ver detalhes do estudante ${s.id}`}
+                                    onClick={() => openStudentDetails(s)}
+                                  >
+                                    <div className="student-name">
+                                      <StudentAvatar />
+                                      <div>
+                                        <span>Estudante #{s.id}</span>
+                                        <small>Identificador da fila</small>
+                                      </div>
                                     </div>
-                                  </div>
+                                  </button>
                                 </td>
                                 <td>
                                   {s.course}
@@ -1601,18 +1646,50 @@ export default function App() {
                   <div>
                     <div className="section-eyebrow">CONSULTA DE DADOS</div>
                     <h1>Detalhes individuais</h1>
-                    <p>
-                      A API disponível fornece apenas a fila de priorização. Evidências, histórico
-                      e intervenções ainda não estão conectados.
-                    </p>
+                    <p>Dados da execução atual e evidências acadêmicas retornadas pela API.</p>
                   </div>
                 </div>
-                <section className="panel p-5">
-                  <p className="text-sm text-[#486257]">
-                    Nenhum dado individual adicional é exibido para evitar apresentar informações
-                    fictícias como se fossem provenientes do banco.
-                  </p>
-                </section>
+                {selectedStudentId === null ? (
+                  <section className="panel p-5">
+                    <div className="empty-state">
+                      <Users size={30} aria-hidden="true" />
+                      <h3>Nenhum estudante selecionado</h3>
+                      <p>Selecione um estudante da fila atual para consultar suas evidências.</p>
+                      <button className="text-button" onClick={() => navigate("risks")}>
+                        Ir para Riscos e Prioridades
+                      </button>
+                    </div>
+                  </section>
+                ) : studentEvidenceLoading ? (
+                  <section className="panel p-5" role="status" aria-live="polite">
+                    <p className="text-sm text-[#486257]">
+                      Carregando evidências do estudante #{selectedStudentId}...
+                    </p>
+                  </section>
+                ) : studentEvidenceError ? (
+                  <section className="panel p-5" role="alert">
+                    <h2 className="text-base font-semibold text-[#163f36]">
+                      {studentEvidenceError.status === 404
+                        ? "Estudante não encontrado na fila atual"
+                        : "Não foi possível carregar as evidências"}
+                    </h2>
+                    <p className="mt-2 text-sm text-[#486257]">
+                      {studentEvidenceError.status === 404
+                        ? `O identificador ${selectedStudentId} não está na execução mais recente.`
+                        : studentEvidenceError.message}
+                    </p>
+                    {studentEvidenceError.status !== 404 && (
+                      <button
+                        className="button secondary mt-4"
+                        onClick={() => setStudentEvidenceRequest((request) => request + 1)}
+                      >
+                        Tentar novamente
+                      </button>
+                    )}
+                  </section>
+                ) : studentEvidence ? (
+                  <StudentSignals evidence={studentEvidence} />
+                ) : null}
               </>
             )}
             <footer className="app-footer">

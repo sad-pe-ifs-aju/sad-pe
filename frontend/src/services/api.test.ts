@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchFilaAtual } from "./api";
+import { ApiError, fetchFilaAtual, fetchStudentEvidence } from "./api";
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -73,5 +73,112 @@ describe("fetchFilaAtual", () => {
     );
 
     await expect(fetchFilaAtual()).rejects.toThrow("formato inválido");
+  });
+});
+
+describe("fetchStudentEvidence", () => {
+  it("requests the student endpoint and preserves the identifier as a string", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          posicao: 1,
+          idAluno: "000123",
+          curso: "Curso sintético",
+          serieAtual: 2,
+          score: 78.5,
+          nivelUrgencia: "Crítica",
+          anoLetivo: 2026,
+          bimestre: 1,
+          criterios: [
+            {
+              codigo: "CRIT-1",
+              nome: "Critério sintético",
+              nota: 50,
+              peso: 0.25,
+              contribuicao: 12.5,
+            },
+          ],
+          disciplinas: [
+            {
+              codigo: "DISC-1",
+              nome: "Disciplina sintética",
+              b1: 6.5,
+              b2: null,
+              b3: null,
+              b4: null,
+              frequenciaPct: 82.5,
+              situacao: "Em curso",
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    await expect(fetchStudentEvidence("000123")).resolves.toEqual({
+      student: {
+        id: "000123",
+        course: "Curso sintético",
+        year: 2,
+        urgency: "Crítica",
+        score: 78.5,
+        position: 1,
+        academicYear: 2026,
+        bimester: 1,
+      },
+      criteria: [
+        {
+          code: "CRIT-1",
+          name: "Critério sintético",
+          score: 50,
+          weight: 0.25,
+          contribution: 12.5,
+        },
+      ],
+      disciplines: [
+        {
+          code: "DISC-1",
+          name: "Disciplina sintética",
+          b1: 6.5,
+          b2: null,
+          b3: null,
+          b4: null,
+          frequencyPct: 82.5,
+          status: "Em curso",
+        },
+      ],
+    });
+    expect(fetchMock).toHaveBeenCalledWith("/api/priorizacao/fila-atual/000123");
+  });
+
+  it("surfaces a 404 without substituting evidence", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 404 }));
+
+    await expect(fetchStudentEvidence("ANON-ID-404")).rejects.toMatchObject({
+      name: "ApiError",
+      status: 404,
+    } satisfies Partial<ApiError>);
+  });
+
+  it("rejects evidence that does not match the response contract", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          posicao: 1,
+          idAluno: "ANON-ID-001",
+          curso: "Curso sintético",
+          serieAtual: null,
+          score: 42,
+          nivelUrgencia: "Atenção",
+          anoLetivo: 2026,
+          bimestre: 1,
+          criterios: [],
+          disciplinas: [{ codigo: "DISC-1", nome: "Disciplina sintética", b1: "6.5" }],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    await expect(fetchStudentEvidence("ANON-ID-001")).rejects.toThrow("formato inválido");
   });
 });
