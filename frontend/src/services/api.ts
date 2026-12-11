@@ -153,7 +153,7 @@ function mapFilaAtualItem(item: FilaAtualApiItem): FilaAtualItem {
   };
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
 
 export async function fetchFilaAtual(): Promise<FilaAtualItem[]> {
   const response = await fetch(`${API_BASE_URL}/priorizacao/fila-atual`);
