@@ -7,6 +7,7 @@ const formatNumber = (value: number) =>
   });
 
 const formatGrade = (value: number | null) => (value === null ? "—" : formatNumber(value));
+const urgencyColors = { Crítica: "red", Alta: "amber", Atenção: "blue" };
 
 export function StudentSignals({ evidence }: { evidence: StudentEvidenceDetail }) {
   const { student, criteria, disciplines } = evidence;
@@ -25,7 +26,7 @@ export function StudentSignals({ evidence }: { evidence: StudentEvidenceDetail }
         <div className="student-evidence-summary">
           <span>Score</span>
           <strong>{formatNumber(student.score)}</strong>
-          <span>{student.urgency}</span>
+          <span className={`badge ${urgencyColors[student.urgency]}`}>{student.urgency}</span>
         </div>
       </div>
 

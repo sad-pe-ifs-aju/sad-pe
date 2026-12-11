@@ -63,10 +63,10 @@ type StudentCriterionApiItem = {
 type StudentDisciplineApiItem = {
   codigo: string;
   nome: string;
-  b1: number | null;
-  b2: number | null;
-  b3: number | null;
-  b4: number | null;
+  notaB1: number | null;
+  notaB2: number | null;
+  notaB3: number | null;
+  notaB4: number | null;
   frequenciaPct: number;
   situacao: string;
 };
@@ -121,10 +121,10 @@ function isStudentDiscipline(value: unknown): value is StudentDisciplineApiItem 
   return (
     typeof value.codigo === "string" &&
     typeof value.nome === "string" &&
-    isGrade(value.b1) &&
-    isGrade(value.b2) &&
-    isGrade(value.b3) &&
-    isGrade(value.b4) &&
+    isGrade(value.notaB1) &&
+    isGrade(value.notaB2) &&
+    isGrade(value.notaB3) &&
+    isGrade(value.notaB4) &&
     typeof value.frequenciaPct === "number" &&
     typeof value.situacao === "string"
   );
@@ -204,10 +204,10 @@ export async function fetchStudentEvidence(id: string): Promise<StudentEvidenceD
     disciplines: payload.disciplinas.map((discipline) => ({
       code: discipline.codigo,
       name: discipline.nome,
-      b1: discipline.b1,
-      b2: discipline.b2,
-      b3: discipline.b3,
-      b4: discipline.b4,
+      b1: discipline.notaB1,
+      b2: discipline.notaB2,
+      b3: discipline.notaB3,
+      b4: discipline.notaB4,
       frequencyPct: discipline.frequenciaPct,
       status: discipline.situacao,
     })),

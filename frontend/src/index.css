@@ -2228,6 +2228,9 @@ button {
   text-align: right;
   font-size: 10px;
 }
+.student-evidence-summary .badge {
+  justify-self: end;
+}
 .student-evidence-summary strong {
   color: #226b55;
   font-size: 20px;
