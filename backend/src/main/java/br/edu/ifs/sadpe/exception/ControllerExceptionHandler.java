@@ -23,4 +23,12 @@ public class ControllerExceptionHandler {
         problema.setTitle("Dados indisponíveis");
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(problema);
     }
+
+    @ExceptionHandler(AlunoForaDaFilaException.class)
+    public ResponseEntity<ProblemDetail> tratarAlunoForaDaFila(AlunoForaDaFilaException ex) {
+        ProblemDetail problema = ProblemDetail.forStatusAndDetail(
+                HttpStatus.NOT_FOUND, ex.getMessage());
+        problema.setTitle("Estudante não encontrado");
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problema);
+    }
 }
