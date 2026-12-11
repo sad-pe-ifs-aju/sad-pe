@@ -1035,6 +1035,15 @@ button {
   align-items: center;
   gap: 9px;
 }
+.student-detail-button {
+  width: 100%;
+  text-align: left;
+  color: inherit;
+}
+.student-detail-button:hover .student-name span {
+  color: var(--green);
+  text-decoration: underline;
+}
 .user-button > span:not(.avatar) {
   display: flex;
   flex-direction: column;
@@ -2211,6 +2220,21 @@ button {
   flex-direction: column;
   gap: 19px;
 }
+.student-evidence-summary {
+  display: grid;
+  gap: 3px;
+  min-width: 90px;
+  color: #486257;
+  text-align: right;
+  font-size: 10px;
+}
+.student-evidence-summary .badge {
+  justify-self: end;
+}
+.student-evidence-summary strong {
+  color: #226b55;
+  font-size: 20px;
+}
 .signal-cards {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -2291,7 +2315,7 @@ button {
   color: #638357;
 }
 .evidence-section-heading h3,
-.pending-evidence h3 {
+.criteria-evidence h3 {
   font-size: 12px;
   font-weight: 600;
 }
@@ -2338,18 +2362,18 @@ button {
   color: #7b8b70;
   line-height: 1.7;
 }
-.pending-evidence {
+.criteria-evidence {
   margin: 17px 20px 0;
   padding: 14px;
-  border: 1px solid #eee5d1;
-  background: #fffdf7;
+  border: 1px solid #e3e9e6;
+  background: #f8faf8;
   border-radius: 6px;
-  color: #897849;
+  color: #486257;
 }
-.pending-evidence ul {
+.criteria-evidence ul {
   margin-top: 8px;
 }
-.pending-evidence li {
+.criteria-evidence li {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -2358,13 +2382,18 @@ button {
   font-size: 10px;
   line-height: 1.6;
 }
-.pending-evidence li + li {
-  border-top: 1px solid #efe9d9;
+.criteria-evidence li + li {
+  border-top: 1px solid #e3e9e6;
 }
-.pending-evidence small {
-  color: #9c8a60;
+.criteria-evidence small {
+  color: #486257;
   white-space: nowrap;
   font-size: 9px;
+}
+.evidence-empty {
+  margin-top: 10px;
+  color: #687873;
+  font-size: 11px;
 }
 .evidence-validation {
   margin: 16px 20px 0;
@@ -2405,13 +2434,13 @@ button {
     padding-left: 13px;
     padding-right: 13px;
   }
-  .pending-evidence,
+  .criteria-evidence,
   .evidence-validation,
   .evidence-followup {
     margin-left: 13px;
     margin-right: 13px;
   }
-  .pending-evidence li {
+  .criteria-evidence li {
     flex-wrap: wrap;
     gap: 3px;
   }

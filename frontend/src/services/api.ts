@@ -11,6 +11,31 @@ export type FilaAtualItem = {
   bimester: number;
 };
 
+export type StudentCriterion = {
+  code: string;
+  name: string;
+  score: number;
+  weight: number;
+  contribution: number;
+};
+
+export type StudentDiscipline = {
+  code: string;
+  name: string;
+  b1: number | null;
+  b2: number | null;
+  b3: number | null;
+  b4: number | null;
+  frequencyPct: number;
+  status: string;
+};
+
+export type StudentEvidenceDetail = {
+  student: FilaAtualItem;
+  criteria: StudentCriterion[];
+  disciplines: StudentDiscipline[];
+};
+
 type FilaAtualApiItem = {
   posicao: number;
   idAluno: string;
@@ -22,9 +47,49 @@ type FilaAtualApiItem = {
   bimestre: number;
 };
 
-function isFilaAtualApiItem(value: unknown): value is FilaAtualApiItem {
-  if (typeof value !== "object" || value === null) return false;
-  const item = value as Record<string, unknown>;
+type StudentEvidenceApiItem = FilaAtualApiItem & {
+  criterios: StudentCriterionApiItem[];
+  disciplinas: StudentDisciplineApiItem[];
+};
+
+type StudentCriterionApiItem = {
+  codigo: string;
+  nome: string;
+  nota: number;
+  peso: number;
+  contribuicao: number;
+};
+
+type StudentDisciplineApiItem = {
+  codigo: string;
+  nome: string;
+  notaB1: number | null;
+  notaB2: number | null;
+  notaB3: number | null;
+  notaB4: number | null;
+  frequenciaPct: number;
+  situacao: string;
+};
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isFilaAtualApiItem(
+  value: unknown,
+): value is FilaAtualApiItem & Record<string, unknown> {
+  if (!isRecord(value)) return false;
+  const item = value;
   return (
     typeof item.posicao === "number" &&
     typeof item.idAluno === "string" &&
@@ -37,6 +102,55 @@ function isFilaAtualApiItem(value: unknown): value is FilaAtualApiItem {
     typeof item.anoLetivo === "number" &&
     typeof item.bimestre === "number"
   );
+}
+
+function isStudentCriterion(value: unknown): value is StudentCriterionApiItem {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.codigo === "string" &&
+    typeof value.nome === "string" &&
+    typeof value.nota === "number" &&
+    typeof value.peso === "number" &&
+    typeof value.contribuicao === "number"
+  );
+}
+
+function isStudentDiscipline(value: unknown): value is StudentDisciplineApiItem {
+  if (!isRecord(value)) return false;
+  const isGrade = (grade: unknown) => typeof grade === "number" || grade === null;
+  return (
+    typeof value.codigo === "string" &&
+    typeof value.nome === "string" &&
+    isGrade(value.notaB1) &&
+    isGrade(value.notaB2) &&
+    isGrade(value.notaB3) &&
+    isGrade(value.notaB4) &&
+    typeof value.frequenciaPct === "number" &&
+    typeof value.situacao === "string"
+  );
+}
+
+function isStudentEvidenceApiItem(value: unknown): value is StudentEvidenceApiItem {
+  if (!isRecord(value) || !isFilaAtualApiItem(value)) return false;
+  return (
+    Array.isArray(value.criterios) &&
+    value.criterios.every(isStudentCriterion) &&
+    Array.isArray(value.disciplinas) &&
+    value.disciplinas.every(isStudentDiscipline)
+  );
+}
+
+function mapFilaAtualItem(item: FilaAtualApiItem): FilaAtualItem {
+  return {
+    id: item.idAluno,
+    course: item.curso,
+    year: item.serieAtual,
+    urgency: item.nivelUrgencia,
+    score: item.score,
+    position: item.posicao,
+    academicYear: item.anoLetivo,
+    bimester: item.bimestre,
+  };
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
@@ -52,14 +166,50 @@ export async function fetchFilaAtual(): Promise<FilaAtualItem[]> {
     throw new Error("A resposta da fila de priorização tem formato inválido.");
   }
 
-  return payload.map((item) => ({
-    id: item.idAluno,
-    course: item.curso,
-    year: item.serieAtual,
-    urgency: item.nivelUrgencia,
-    score: item.score,
-    position: item.posicao,
-    academicYear: item.anoLetivo,
-    bimester: item.bimestre,
-  }));
+  return payload.map(mapFilaAtualItem);
+}
+
+export async function fetchStudentEvidence(id: string): Promise<StudentEvidenceDetail> {
+  if (!id) {
+    throw new Error("O identificador do estudante é obrigatório.");
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/priorizacao/fila-atual/${encodeURIComponent(id)}`,
+  );
+  if (!response.ok) {
+    throw new ApiError(
+      `Falha ao carregar evidências do estudante (HTTP ${response.status}).`,
+      response.status,
+    );
+  }
+
+  const payload: unknown = await response.json();
+  if (
+    !isStudentEvidenceApiItem(payload) ||
+    payload.idAluno !== id
+  ) {
+    throw new Error("A resposta das evidências do estudante tem formato inválido.");
+  }
+
+  return {
+    student: mapFilaAtualItem(payload),
+    criteria: payload.criterios.map((criterion) => ({
+      code: criterion.codigo,
+      name: criterion.nome,
+      score: criterion.nota,
+      weight: criterion.peso,
+      contribution: criterion.contribuicao,
+    })),
+    disciplines: payload.disciplinas.map((discipline) => ({
+      code: discipline.codigo,
+      name: discipline.nome,
+      b1: discipline.notaB1,
+      b2: discipline.notaB2,
+      b3: discipline.notaB3,
+      b4: discipline.notaB4,
+      frequencyPct: discipline.frequenciaPct,
+      status: discipline.situacao,
+    })),
+  };
 }
