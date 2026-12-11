@@ -50,6 +50,7 @@ import type {
   UrgencyLevel,
 } from "./services/api";
 import { StudentSignals } from "./components/StudentSignals";
+import { IndicadoresComplementaresPanel } from "./components/overview/IndicadoresComplementaresPanel";
 
 type Page =
   | "welcome"
@@ -1263,20 +1264,6 @@ export default function App() {
                         </div>
                       </section>
                     </div>
-                    <div className="mt-5">
-                      <section className="panel evolution-panel">
-                        <div className="panel-heading">
-                          <div>
-                            <h2>Indicadores complementares</h2>
-                            <p>Frequência e histórico de intervenções</p>
-                          </div>
-                        </div>
-                        <p className="p-5 text-sm text-[#486257]">
-                          Não exibidos: o endpoint da fila atual não fornece frequência nem
-                          histórico de intervenções.
-                        </p>
-                      </section>
-                    </div>
                   </>
                 ) : (
                   <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -1338,6 +1325,7 @@ export default function App() {
                     </section>
                   </div>
                 )}
+                {page === "overview" && <IndicadoresComplementaresPanel />}
                 <div className="human-note">
                   <HeartHandshake size={19} />
                   <div>
