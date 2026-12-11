@@ -48,3 +48,20 @@ O teste de inicialização existente pode ser executado com `.\mvnw.cmd test` us
 Falha de banco devolve `503` com corpo de erro (`ProblemDetail`), nunca zeros como se fosse sucesso.
 
 Os testes (`mvnw test`) usam dados sintéticos e não precisam de banco: `IndicadoresComplementaresServiceTest` e `IndicadoresComplementaresControllerTest`.
+
+## Intervenções e atendimentos
+
+| Método e rota | Resposta |
+| --- | --- |
+| `GET /api/intervencoes` | Catálogo ativo com código, nome, executor e indicação de uso. |
+| `GET /api/alunos/{idAluno}/atendimentos` | Histórico em ordem decrescente de data e ID. Um estudante existente sem registros recebe `[]`. |
+| `POST /api/atendimentos` | Cria um atendimento e devolve `201` com o registro salvo. |
+
+O POST recebe `idAluno` como string, `idIntervencao` como número e uma `observacao`
+opcional de até 500 caracteres. O banco registra a data atual, a situação **Em andamento**
+e o resultado **Não avaliado**. O registro fica vinculado ao estudante e à intervenção do catálogo.
+Estudante inexistente retorna `404`, dados inválidos retornam `400` e intervenção indisponível retorna `409`.
+
+A conta MySQL precisa de leitura no schema e permissão de `INSERT` em `atendimentos`.
+O usuário de aplicação inicializado pelo Compose já tem essas permissões. Execute o fluxo
+em ambiente local ou de demonstração com dados sintéticos. O login do frontend é demonstrativo.
